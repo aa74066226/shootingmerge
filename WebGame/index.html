@@ -1,0 +1,1893 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Core Forge</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0e17; overflow: hidden;
+    font-family: system-ui, "Malgun Gothic", sans-serif; color: #e8ecf5; user-select: none; }
+  canvas { display: block; }
+  .hidden { display: none !important; }
+
+  .btn { font: inherit; font-size: 18px; font-weight: 700; padding: 13px 0; border: 0;
+    border-radius: 10px; color: #fff; cursor: pointer; }
+  .btn:hover { filter: brightness(1.12); }
+
+  /* 하단 네비게이션 */
+  #nav { position: fixed; left: 0; right: 0; bottom: 0; height: 76px; display: flex; gap: 10px; padding: 12px 16px;
+    box-sizing: border-box; background: #0d1220f2; border-top: 1px solid #222b40; justify-content: center; }
+  #nav button { flex: 1; max-width: 220px; font: inherit; font-size: 16px; font-weight: 700; border: 1px solid #2a3450;
+    border-radius: 12px; background: #151c2e; color: #8390ab; cursor: pointer; }
+  #nav button:hover { color: #e8ecf5; border-color: #3d4b70; }
+  #nav button.active { color: #e8ecf5; border-color: #8ab4ff; background: #1b2540; }
+  #nav button.fight { background: #ff5e7a; border-color: #ff5e7a; color: #fff; box-shadow: 0 0 18px #ff5e7a55; }
+  #resetBtn { position: fixed; top: 14px; right: 16px; font: inherit; font-size: 12px; background: none; border: 0;
+    color: #5d6883; cursor: pointer; }
+  #resetBtn:hover { color: #ff5e7a; }
+
+  /* 회복 아이템 토글 & 메뉴 (메인 화면) */
+  #healToggle { position: fixed; top: 62px; left: 16px; font: inherit; font-size: 14px; font-weight: 700; padding: 8px 14px;
+    border-radius: 10px; border: 1px solid #5a2a48; background: #1e1424; color: #ff8fb0; cursor: pointer; }
+  #healToggle:hover, #healToggle.open { background: #2a1830; border-color: #ff8fb0; }
+  #healMenu { position: fixed; top: 104px; left: 16px; width: 310px; background: #121827f7; border: 1px solid #2a3450;
+    border-radius: 12px; padding: 6px 12px; box-shadow: 0 10px 30px #0008; }
+  .hm-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #1e2638; }
+  .hm-row:last-child { border: 0; }
+  .hm-icon { font-size: 24px; }
+  .hm-info { flex: 1; font-size: 12px; color: #8390ab; line-height: 1.4; }
+  .hm-info b { font-size: 14px; color: #e8ecf5; }
+  .hm-row button { font: inherit; font-size: 13px; font-weight: 700; padding: 7px 14px; border: 0; border-radius: 8px;
+    background: #ff5e7a; color: #fff; cursor: pointer; }
+  .hm-row button:disabled { background: #2a3040; color: #5d6883; cursor: default; }
+  .hm-row button.buy { background: #c9a227; color: #1a1406; }
+  .hm-row button.buy:disabled { background: #2a3040; color: #5d6883; }
+  .hm-gold { padding: 10px 0 8px; border-bottom: 1px solid #1e2638; font-size: 13px; color: #ffe066; }
+  .hm-gold b { font-size: 16px; }
+  .hm-gold span { display: block; font-size: 11px; color: #8390ab; margin-top: 3px; }
+
+  #overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; background: rgba(5, 7, 12, .8); text-align: center; padding: 16px; }
+  #overlay h1 { margin: 0 0 8px; font-size: 46px; letter-spacing: 3px; color: #8ab4ff; text-shadow: 0 0 18px #3d6bff; }
+  #overlay .body { line-height: 1.9; margin: 10px 0 24px; font-size: 16px; }
+  #overlay .body b { color: #ffe066; }
+  #overlay .btn { width: auto; padding: 12px 40px; background: #3d6bff; box-shadow: 0 0 20px #3d6bff88; }
+  #overlay .ov-btns { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  #overlay .btn2 { background: #2a3450; box-shadow: none; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="nav" class="hidden">
+  <button data-go="hub">🏠 메인</button>
+  <button data-go="merge">⚗ 합성실</button>
+  <button data-go="battle" class="fight">⚔ 전투 도전</button>
+</div>
+<button id="resetBtn" class="hidden">처음부터 다시</button>
+<button id="healToggle" class="hidden">💊 회복약 · 상점 <span id="healCount">0</span></button>
+<div id="healMenu" class="hidden"></div>
+
+<div id="overlay">
+  <h1 id="ovTitle">CORE FORGE</h1>
+  <div class="body" id="ovBody"></div>
+  <div class="ov-btns">
+    <button class="btn" id="ovBtn">시작하기</button>
+    <button class="btn btn2 hidden" id="ovBtn2"></button>
+  </div>
+</div>
+
+<script>
+// ===================================================================
+//  DATA — 확장은 주로 이 테이블들을 고치면 됩니다
+// ===================================================================
+const MAX_TIER = 9;
+
+// 합성실 코어 (r = 물리 반지름, 합성실 좌표 기준)
+const ORBS = [null,
+  { name: '파편',     r: 15, color: '#8ab4ff' },
+  { name: '조각',     r: 20, color: '#5ef0c0' },
+  { name: '결정',     r: 26, color: '#ffe066' },
+  { name: '원석',     r: 33, color: '#ff9f43' },
+  { name: '보석',     r: 41, color: '#ff5e7a' },
+  { name: '수정핵',   r: 50, color: '#c77dff' },
+  { name: '성핵',     r: 60, color: '#4dd2ff' },
+  { name: '항성핵',   r: 71, color: '#ffc2e8' },
+  { name: '초신성핵', r: 83, color: '#ffffff' },
+];
+
+// 무기 = 합성실에서 가장 높은 코어 단계
+// skill = 특수스킬 (SKILLS 참고). 공격으로 게이지를 채우면 사용 가능
+const WEAPONS = [null,
+  { name: '단발',         rate: 0.34, dmg: 1.0, shots: 1,  spread: 0,    parallel: 0,  pierce: 0, speed: 620, size: 4,   skill: 'pierce' },
+  { name: '속사',         rate: 0.20, dmg: 1.0, shots: 1,  spread: 0,    parallel: 0,  pierce: 0, speed: 680, size: 4,   skill: 'bleed' },
+  { name: '2연장',        rate: 0.20, dmg: 1.2, shots: 2,  spread: 0,    parallel: 14, pierce: 0, speed: 700, size: 4.5, skill: 'flash' },
+  { name: '산탄',         rate: 0.22, dmg: 1.3, shots: 3,  spread: 0.36, parallel: 0,  pierce: 0, speed: 700, size: 5,   skill: 'blast' },
+  { name: '관통 산탄',    rate: 0.20, dmg: 1.5, shots: 3,  spread: 0.36, parallel: 0,  pierce: 2, speed: 760, size: 5.5, skill: 'pierce' },
+  { name: '폭풍',         rate: 0.15, dmg: 1.7, shots: 5,  spread: 0.62, parallel: 0,  pierce: 2, speed: 780, size: 6,   skill: 'bleed' },
+  { name: '오버드라이브', rate: 0.10, dmg: 2.0, shots: 7,  spread: 0.95, parallel: 0,  pierce: 3, speed: 820, size: 6.5, skill: 'flash' },
+  { name: '성운포',       rate: 0.09, dmg: 2.3, shots: 9,  spread: 1.2,  parallel: 0,  pierce: 4, speed: 860, size: 7,   skill: 'blast' },
+  { name: '초신성',       rate: 0.07, dmg: 2.7, shots: 11, spread: 1.5,  parallel: 0,  pierce: 6, speed: 900, size: 7.5, skill: 'nova' },
+];
+
+// 특수스킬. 피해량은 (무기 피해 × 공격력) 기준 배수
+const SKILLS = {
+  pierce: { name: '관통탄', icon: '➤', color: '#7dffef', desc: '벽과 적을 모두 꿰뚫는 거대한 탄' },
+  bleed:  { name: '출혈탄', icon: '♦', color: '#ff3355', desc: '맞은 적이 4초 동안 계속 피를 흘림' },
+  flash:  { name: '섬광탄', icon: '✦', color: '#fff6a8', desc: '터진 곳 주변 적 3초 기절 · 숨은 적 드러냄' },
+  blast:  { name: '폭발탄', icon: '✹', color: '#ff9f43', desc: '조준한 곳에서 넓게 폭발' },
+  nova:   { name: '노바',   icon: '✺', color: '#ffffff', desc: '사방으로 관통탄을 뿜어냄' },
+};
+const SKILL_GAIN = 0.08;      // 일반 공격으로 적 1마리 분량(최대 체력)의 피해를 줄 때 차는 게이지 (0.08 ≈ 12~13마리)
+const SKILL_GAIN_BOSS = 0.8;  // 보스는 체력이 커서 따로
+
+// 적. minStage = 등장 시작 스테이지, weight = 등장 비중 (숫자 또는 스테이지별 함수)
+// 낮은 스테이지는 돌진형 위주, 스테이지가 오를수록 매복·엄폐·기만형 비중이 커짐
+const ENEMIES = {
+  grunt:     { name: '돌격병', r: 14, hp: 2,   speed: 68,  color: '#ff5d6c', minStage: 1, weight: s => Math.max(3, 11 - s * 0.7) },
+  bomber:    { name: '자폭병', r: 14, hp: 1.6, speed: 80,  color: '#ff7a2e', minStage: 2, weight: s => Math.min(3, 0.8 + (s - 2) * 0.5), start: 'charge', blast: 95, fuse: 0.75 },
+  runner:    { name: '질주병', r: 10, hp: 1.5, speed: 135, color: '#ffb84d', minStage: 2, weight: 3 },
+  ambusher:  { name: '매복병', r: 13, hp: 2.5, speed: 75,  color: '#7dff8a', minStage: 2, weight: s => Math.min(4, (s - 1) * 0.9), spawn: 'ambush', start: 'lurk' },
+  shooter:   { name: '사수',   r: 15, hp: 3,   speed: 58,  color: '#4de8ff', minStage: 3, weight: 2, range: 260, fire: 3.0, bulletSpeed: 190 },
+  sniper:    { name: '엄폐병', r: 14, hp: 3,   speed: 70,  color: '#ffe066', minStage: 3, weight: s => Math.min(4, (s - 2) * 0.8), range: 560, bulletSpeed: 270, start: 'move' },
+  tank:      { name: '중장병', r: 26, hp: 12,  speed: 40,  color: '#b06cff', minStage: 4, weight: 1.2 },
+  trickster: { name: '기만자', r: 13, hp: 3.5, speed: 85,  color: '#e08cff', minStage: 5, weight: s => Math.min(3.5, (s - 4) * 0.7), start: 'approach' },
+  decoy:     { name: '분신',   r: 13, hp: 1,   speed: 85,  color: '#e08cff', minStage: 99, weight: 0 }, // 기만자가 만드는 가짜 (한 대 맞으면 사라짐, 피해 없음)
+  boss:      { name: '보스',   r: 50, hp: 150, speed: 34,  color: '#ff3b6b', minStage: 99, weight: 0, fire: 3.0, radial: 10, bulletSpeed: 165 },
+};
+const AMBUSH_MAX_LURK = 6;   // 매복병이 숨어서 기다리는 최대 시간(초)
+const ENDGAME_LEFT = 3;      // 웨이브 끝에 남은 적이 이 수 이하면: 숨은 적이 모두 나와서 공격 + 화면 가장자리 화살표로 위치 표시
+const enemyWeight = (d, s) => typeof d.weight === 'function' ? d.weight(s) : d.weight;
+
+// 난이도 곡선 — 적이 세거나 약하면 여기 숫자를 조정
+const ENEMY_HP_SCALE = 3.0;    // 적 전체 체력 배율 (단단함)
+const ENEMY_HP_PER_STAGE = 1.5; // 스테이지가 오를 때마다 적 체력 배율
+const hpMult = stage => ENEMY_HP_SCALE * Math.pow(ENEMY_HP_PER_STAGE, stage - 1);
+const ENEMY_SPEED_SCALE = 2.3; // 적 전체 이동속도 배율
+const waveSize = (stage, wave) => Math.min(Math.floor(7 + stage * 2.5 + wave * 2), 45);
+const recommendPower = stage => Math.round(25 * hpMult(stage) ** 2);
+// 5스테이지 보스 ≈ Lv6 무기, 이후 3스테이지마다 +1
+const recommendLv = stage => Math.min(MAX_TIER, stage <= 5 ? stage + 1 : 6 + Math.floor((stage - 5) / 3));
+const isBossStage = stage => stage % 5 === 0;
+const orbValue = tier => 3 ** (tier - 1); // 합성할수록 가치가 1.5배씩 오름
+
+// 체력 & 회복 아이템
+const REGEN_MS = 60000, REGEN_AMOUNT = 0.5;   // 1분마다 반 하트 자동 회복
+const ITEMS = {
+  small: { name: '회복약',    heal: 1, icon: '💊', color: '#ff8fb0', key: 'Q', price: 20 },
+  large: { name: '큰 회복약', heal: 3, icon: '💖', color: '#ff4f8b', key: 'E', price: 50 },
+};
+// 재화(골드): 합성실의 코어를 우클릭으로 팔아서 얻음. 코어 가치(1·3·9·27…) × 이 배율
+const GOLD_ICON = '💰', SELL_RATE = 1;
+const sellPrice = tier => Math.round(orbValue(tier) * SELL_RATE);
+const BATTLE_DROP = { grunt: 0.025, bomber: 0.03, runner: 0.025, ambusher: 0.04, shooter: 0.04, sniper: 0.05, trickster: 0.06, tank: 0.12 }; // 전투 중 회복약 드롭 확률 (보스는 큰 회복약 확정)
+const mergeHealChance = tier => tier >= 7 ? 1 : tier === 6 ? 0.5 : tier === 5 ? 0.3 : 0; // 5단계+ 합성 보상
+const mergeHealType = tier => tier >= 7 ? 'large' : 'small';
+const HEAL_R = 17;
+
+function calcStats(orbs) {
+  let power = 0, maxT = 0;
+  for (const o of orbs) { if (o.heal) continue; power += orbValue(o.tier); maxT = Math.max(maxT, o.tier); }
+  const wt = Math.max(1, maxT);
+  return { power, wt, atk: 1 + Math.sqrt(power) / 3, hp: 4 + Math.ceil(wt / 2) };
+}
+
+function rollTier() { const r = Math.random(); return r < 0.55 ? 1 : r < 0.88 ? 2 : 3; }
+
+// ===================================================================
+//  ASSETS — 이미지 바꿔끼기
+//  경로를 넣으면 그 이미지로 그려지고, 비워두면('') 지금처럼 기본 도형으로 그려집니다.
+//  경로는 index.html 기준 상대경로. 예) player: 'assets/player.png'
+//  (투명 배경 PNG 권장. 크기는 자동으로 맞춰 그립니다)
+// ===================================================================
+const ASSET_PATHS = {
+  // 전투 — 캐릭터/적 (정면 기준 1장)
+  player: '', player_gun: '',           // player_gun: 오른쪽을 향한 총 (조준 방향으로 회전됨)
+  enemy_grunt: '', enemy_runner: '', enemy_shooter: '', enemy_tank: '', enemy_boss: '',
+  enemy_ambusher: '', enemy_sniper: '', enemy_trickster: '', enemy_bomber: '', // 분신(decoy)은 기만자 그림을 그대로 씀
+  bullet: '', enemy_bullet: '',         // bullet: 오른쪽을 향한 탄 (진행 방향으로 회전됨)
+  item_small: '', item_large: '',       // 회복약 (전투 드롭 / 합성실 / HUD 공용)
+  // 전투 — 필드
+  floor: '',                            // 바닥 타일 (반복해서 깔림)
+  obstacle_box: '', obstacle_pillar: '', // 장애물 (윗면+앞면이 보이는 쿼터뷰 그림 한 장)
+  bg_far: '', bg_mid: '',               // 원경: far = 가장 먼 하늘/행성, mid = 중간 거리 (투명 PNG)
+  // 합성실 코어 1~9단계
+  orb_1: '', orb_2: '', orb_3: '', orb_4: '', orb_5: '', orb_6: '', orb_7: '', orb_8: '', orb_9: '',
+  // 메인 화면 무기 1~9단계 (오른쪽을 향한 옆모습)
+  weapon_1: '', weapon_2: '', weapon_3: '', weapon_4: '', weapon_5: '', weapon_6: '', weapon_7: '', weapon_8: '', weapon_9: '',
+};
+const IMG = {};
+for (const [key, path] of Object.entries(ASSET_PATHS)) {
+  if (!path) continue;
+  const im = new Image();
+  im.onload = () => { IMG[key] = im; };
+  im.onerror = () => console.warn(`이미지를 불러오지 못했습니다: ${key} → ${path} (기본 도형으로 표시)`);
+  im.src = path;
+}
+// 이미지가 있으면 (x, y) 중심에 그리고 true. 없으면 false → 호출한 쪽이 기본 도형을 그림
+function sprite(key, x, y, w, h, ang = 0) {
+  const im = IMG[key];
+  if (!im) return false;
+  ctx.save(); ctx.translate(x, y); if (ang) ctx.rotate(ang);
+  ctx.drawImage(im, -w / 2, -h / 2, w, h);
+  ctx.restore();
+  return true;
+}
+
+// ===================================================================
+//  SETUP
+// ===================================================================
+const cvs = document.getElementById('game');
+const ctx = cvs.getContext('2d');
+const $ = id => document.getElementById(id);
+let W = 0, H = 0, DPR = 1;
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cvs.width = W * DPR; cvs.height = H * DPR;
+  cvs.style.width = W + 'px'; cvs.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+addEventListener('resize', resize);
+resize();
+
+const keys = {};
+const mouse = { x: 0, y: 0, down: false };
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  // Esc: 전투 중 → 일시정지 메뉴, 메뉴에서 한 번 더 → 메인화면. 합성실·결과 화면 → 메인화면
+  if (e.code === 'Escape' && !e.repeat) {
+    if (mode === 'battle') { if (B.menu) exitBattle(); else openBattleMenu(); }
+    else if (mode === 'merge') setScreen('hub');
+    else if (mode === 'result') { $('overlay').classList.add('hidden'); setScreen('hub'); }
+    return;
+  }
+  if (e.code === 'KeyP' && mode === 'battle') { if (B.menu) resumeBattle(); else B.paused = !B.paused; }
+  if (mode === 'battle' && !B.paused && !e.repeat) {
+    if (e.code === 'KeyQ' || e.code === 'Digit1') useItem('small');
+    if (e.code === 'KeyE' || e.code === 'Digit2') useItem('large');
+    if (e.code === 'KeyR' || e.code === 'Space') { e.preventDefault(); useSkill(); }
+  }
+  if ((e.code === 'Space' || e.code === 'Enter') && !$('overlay').classList.contains('hidden')) { e.preventDefault(); $('ovBtn').click(); }
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+// 포커스를 잃는 동안 뗀 키는 keyup이 오지 않아 '눌린 채'로 남음 → 이동이 한쪽으로 고정되는 버그 방지
+function clearKeys() { for (const k in keys) keys[k] = false; mouse.down = false; }
+addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+addEventListener('blur', () => { clearKeys(); if (mode === 'battle') B.paused = true; });
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearKeys(); });
+addEventListener('contextmenu', clearKeys);
+cvs.addEventListener('contextmenu', e => e.preventDefault()); // 게임 화면 우클릭 = 코어 판매 (브라우저 메뉴 안 뜨게)
+addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
+cvs.addEventListener('mousedown', e => {
+  mouse.x = e.clientX; mouse.y = e.clientY;
+  if (e.button === 2 && mode === 'merge') { trySellOrb(); return; }
+  if (e.button !== 0) return;
+  if (mode === 'merge') { if (!tryCollectHeal()) tryDrop(); }
+  else if (mode === 'battle' && !B.paused) {
+    const slot = hudSlots.find(s => mouse.x >= s.x && mouse.x <= s.x + s.w && mouse.y >= s.y && mouse.y <= s.y + s.h);
+    if (slot) { useItem(slot.type); return; }
+    if (hudSkill && Math.hypot(mouse.x - hudSkill.x, mouse.y - hudSkill.y) < hudSkill.r + 4) { useSkill(); return; }
+    // 클릭 = 한 발 (쿨타임 중이면 예약), 누르고 있으면 연사
+    mouse.down = true; B.player.queued = true;
+  }
+});
+
+// ===================================================================
+//  META STATE (저장됨)
+// ===================================================================
+let mode = 'title';   // title | merge | battle | result
+let G = null;         // 진행 상태: 스테이지, 남은 코어, 합성실 코어들
+let orbId = 0;
+
+// grow: 0→1 동안 물리 반지름이 서서히 커짐 (합성 직후 주변을 튕겨내지 않도록)
+const makeOrb = (tier, x, y, grow = 1) => ({ id: orbId++, tier, x, y, px: x, py: y, r: ORBS[tier].r, age: 0, over: 0, pop: grow, grow, squash: 0, sqT: 9, ang: 0, w: 0 });
+// 회복 아이템 알갱이: 합성되지 않고 전투력에도 포함되지 않음. 클릭하면 획득
+const makeHealOrb = (type, x, y) => Object.assign(makeOrb(1, x, y), { tier: 0, heal: type, r: HEAL_R });
+const baseR = o => o.heal ? HEAL_R : ORBS[o.tier].r;
+const newProgress = () => ({ stage: 1, drops: 20, cur: rollTier(), next: rollTier(), orbs: [],
+  hp: calcStats([]).hp, regenAt: Date.now(), items: { small: 2, large: 0 }, gold: 0 });
+
+function save() {
+  try {
+    localStorage.setItem('coreForgeSave', JSON.stringify({
+      stage: G.stage, drops: G.drops, cur: G.cur, next: G.next, hp: G.hp, regenAt: G.regenAt, items: G.items, gold: G.gold,
+      orbs: G.orbs.map(o => [o.tier, Math.round(o.x), Math.round(o.y), o.heal || 0]),
+    }));
+  } catch {}
+}
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem('coreForgeSave'));
+    if (!d) return null;
+    const orbs = d.orbs.map(([t, x, y, heal]) => heal ? makeHealOrb(heal, x, y) : makeOrb(t, x, y));
+    return { stage: d.stage, drops: d.drops, cur: d.cur, next: d.next, orbs,
+      hp: d.hp ?? calcStats(orbs).hp, regenAt: d.regenAt ?? Date.now(), items: d.items ?? { small: 2, large: 0 }, gold: d.gold ?? 0 };
+  } catch { return null; }
+}
+
+// ---------- 체력 (전투가 끝나도 유지, 시간이 지나면 회복) ----------
+const maxHp = () => (mode === 'battle' || mode === 'result') && B ? B.player.maxHp : calcStats(G.orbs).hp;
+
+function regenTick() {
+  const now = Date.now(), max = maxHp();
+  if (G.hp > max) G.hp = max;
+  if (G.hp >= max) { G.regenAt = now; return; }
+  const steps = Math.floor((now - G.regenAt) / REGEN_MS);
+  if (steps > 0) {
+    G.hp = Math.min(max, G.hp + steps * REGEN_AMOUNT);
+    G.regenAt += steps * REGEN_MS;
+    toast(`자연 회복 +${steps * REGEN_AMOUNT} ❤`, '#ff8fb0');
+    save();
+  }
+}
+function regenText() {
+  if (G.hp >= maxHp()) return '체력 가득';
+  const s = Math.max(0, Math.ceil((REGEN_MS - (Date.now() - G.regenAt)) / 1000));
+  return `다음 회복 ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} (+½)`;
+}
+
+function useItem(type) {
+  const it = ITEMS[type], max = maxHp();
+  if (!G.items[type]) { toast(`${it.name}이 없습니다`, '#8390ab'); return; }
+  if (G.hp >= max) { toast('체력이 이미 가득 찼습니다', '#8390ab'); return; }
+  G.items[type]--;
+  G.hp = Math.min(max, G.hp + it.heal);
+  toast(`${it.icon} ${it.name} 사용 · 체력 +${it.heal}`, '#5ef0c0');
+  if (mode === 'battle') bBurst(B.player.x, B.player.y, it.color, 20, 160);
+  save();
+}
+
+// 하트 단위 체력 게이지
+function drawHpBar(x, y, w, h, hp, max) {
+  ctx.fillStyle = '#1a2030'; ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill();
+  if (hp > 0) {
+    const g = ctx.createLinearGradient(x, 0, x + w, 0);
+    g.addColorStop(0, '#ff3b6b'); g.addColorStop(1, '#ff8fb0');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x, y, Math.max(h, w * hp / max), h, h / 2); ctx.fill();
+  }
+  ctx.strokeStyle = '#0b0e17'; ctx.lineWidth = 2;
+  for (let i = 1; i < max; i++) { const sx = x + w * i / max; ctx.beginPath(); ctx.moveTo(sx, y); ctx.lineTo(sx, y + h); ctx.stroke(); }
+  ctx.font = `bold ${Math.round(h * 0.75)}px system-ui, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff'; ctx.fillText(`❤ ${hp} / ${max}`, x + 8, y + h / 2 + 1);
+}
+
+function drawHealIcon(x, y, r, type, t = 0) {
+  if (sprite('item_' + type, x, y, r * 2.4, r * 2.4)) return;
+  const it = ITEMS[type];
+  ctx.shadowColor = it.color; ctx.shadowBlur = 14 + Math.sin(t * 5) * 6;
+  ctx.fillStyle = it.color; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#fff';
+  const a = r * (type === 'large' ? 0.62 : 0.5), b = a * 0.36;
+  ctx.fillRect(x - a, y - b, a * 2, b * 2); ctx.fillRect(x - b, y - a, b * 2, a * 2);
+  if (type === 'large') { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r + 4, 0, Math.PI * 2); ctx.stroke(); }
+}
+
+// ---------- 토스트 메시지 ----------
+let toasts = [];
+function toast(text, color = '#e8ecf5') { toasts.push({ text, color, t: 0 }); if (toasts.length > 4) toasts.shift(); }
+function drawToasts(dt) {
+  toasts.forEach((m, i) => {
+    m.t += dt;
+    ctx.globalAlpha = Math.min(1, (2.2 - m.t) * 3);
+    ctx.font = 'bold 17px system-ui, "Malgun Gothic", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const y = H * 0.2 + i * 30, tw = ctx.measureText(m.text).width + 28;
+    ctx.fillStyle = '#0d1220dd'; ctx.beginPath(); ctx.roundRect(W / 2 - tw / 2, y - 15, tw, 30, 15); ctx.fill();
+    ctx.fillStyle = m.color; ctx.fillText(m.text, W / 2, y + 1);
+  });
+  ctx.globalAlpha = 1;
+  toasts = toasts.filter(m => m.t < 2.2);
+}
+
+// ===================================================================
+//  MERGE ROOM — 물리 합성
+// ===================================================================
+const JW = 400, JH = 600, DANGER = 95, DROP_Y = 45;
+// 낙하 느낌 조절: 숫자가 작을수록 천천히 떨어짐 (1000 = 실제 지구 중력, 통 40×60cm 기준)
+const UNITS_PER_M = 380;
+const BOUNCE = 0.42;            // 바닥·벽 반발 계수 (0 = 안 튐, 1 = 완전 탄성)
+const ORB_BOUNCE = 0.06;        // 코어끼리 부딪힐 때 반발 계수
+// 구르기(구슬처럼 회전): 접촉면 마찰이 미끄러짐을 회전으로 바꿈. 0 = 미끄러짐만, 1 = 즉시 구름
+const ROLL_GRIP = 0.5;          // 코어끼리 접촉 마찰
+const FLOOR_GRIP = 0.6;         // 바닥·벽 접촉 마찰
+const ROLL_DAMP = 0.6;          // 구름 저항 (초당 회전 감쇠)
+const BOUNCE_MIN_SPEED = 220;   // 이보다 느린 충돌은 튕기지 않음
+
+// 착지 순간 찌그러짐 애니메이션 (스쿼시 & 스트레치)
+function impact(o, speed) {
+  const s = Math.min(0.22, speed / 6000);
+  if (s > o.squash * Math.exp(-o.sqT * 9)) { o.squash = s; o.sqT = 0; }
+}
+let dropCd = 0, jarFx = [], jarTexts = [];
+
+const TOP_BAR = 56, NAV_H = 76;
+function jarLayout() {
+  const areaH = H - TOP_BAR - NAV_H;
+  const sc = Math.min((areaH - 30) / JH, (W - 150) / JW);
+  return { sc, ox: (W - JW * sc) / 2 - 30, oy: TOP_BAR + (areaH - JH * sc) / 2 };
+}
+
+function tryDrop() {
+  if (dropCd > 0) return;
+  if (G.drops <= 0) { jarTexts.push({ x: JW / 2, y: 200, text: '코어 부족! 전투로 획득하세요', color: '#ff5e7a', size: 20, t: 0, life: 1.4 }); return; }
+  const { sc, ox } = jarLayout();
+  const r = ORBS[G.cur].r;
+  const x = Math.max(r, Math.min(JW - r, (mouse.x - ox) / sc));
+  G.orbs.push(makeOrb(G.cur, x, DROP_Y));
+  G.cur = G.next; G.next = rollTier(); G.drops--;
+  dropCd = 0.45;
+  save();
+}
+
+function physics(dt) {
+  const SUB = 12, h = dt / SUB, GRAV = 9.8 * UNITS_PER_M;
+  const VMAX = 8000 * h, VUP = 480 * h; // 위로 튀는 속도 상한 (바운스는 허용, 과한 튕김은 차단)
+  const DRAG = 1 - 0.4 * h;            // 약한 공기저항
+  const E = BOUNCE, VMIN = BOUNCE_MIN_SPEED * h; // 이 속도 이상으로 부딪힐 때만 튕김 (정지 상태 떨림 방지)
+  const orbs = G.orbs;
+  for (const o of orbs) {
+    if (o.grow < 1) o.grow = Math.min(1, o.grow + dt * 3.5);
+    o.r = baseR(o) * (0.5 + 0.5 * o.grow);
+  }
+  // 고체 구(관성모멘트 2/5·m·r²)의 접촉 마찰. n = 중심→접촉점 방향, 속도는 서브스텝당 이동량 단위
+  // 접촉점의 미끄럼 속도를 k 비율만큼 없애고, 그만큼을 직선 속도와 회전 속도에 나눠줌
+  const wallFriction = (o, nx, ny, k) => {
+    const tx = -ny, ty = nx;
+    const slip = (o.x - o.px) * tx + (o.y - o.py) * ty + o.w * h * o.r;
+    const J = -slip / 3.5 * k;
+    o.px -= J * tx; o.py -= J * ty;
+    o.w += 2.5 * J / o.r / h;
+  };
+  for (let s = 0; s < SUB; s++) {
+    for (const o of orbs) {
+      o.ang += o.w * h; o.w *= 1 - ROLL_DAMP * h;
+      const vx = Math.max(-VMAX, Math.min(VMAX, (o.x - o.px) * DRAG));
+      const vy = Math.max(-VUP, Math.min(VMAX, (o.y - o.py) * DRAG));
+      o.px = o.x; o.py = o.y;
+      o.x += vx; o.y += vy + GRAV * h * h;
+    }
+    for (let i = 0; i < orbs.length; i++) {
+      const a = orbs[i]; if (a.dead) continue;
+      for (let j = i + 1; j < orbs.length; j++) {
+        const b = orbs[j]; if (b.dead) continue;
+        const dx = b.x - a.x, dy = b.y - a.y, min = a.r + b.r, d2 = dx * dx + dy * dy;
+        if (d2 >= min * min) continue;
+        if (a.tier === b.tier && a.tier < MAX_TIER && !a.heal && !b.heal) { mergeOrbs(a, b); break; }
+        const d = Math.sqrt(d2) || 0.01, ov = min - d, nx = dx / d, ny = dy / d;
+        // 질량 = 부피(r³): 큰 코어는 작은 코어에 부딪혀도 거의 밀리지 않음
+        const ma = a.r ** 3, mb = b.r ** 3, tot = ma + mb;
+        // 반발: 빠르게 다가오며 부딪히면 법선 방향으로 튕겨냄 (코어끼리는 바닥보다 덜 튐)
+        const rel = ((b.x - b.px) - (a.x - a.px)) * nx + ((b.y - b.py) - (a.y - a.py)) * ny;
+        if (rel < -VMIN && a.grow >= 1 && b.grow >= 1) { // 합성으로 커지는 중인 코어는 튕기지 않음
+          const jImp = -(1 + ORB_BOUNCE) * rel / (1 / ma + 1 / mb);
+          a.px += jImp / ma * nx; a.py += jImp / ma * ny;
+          b.px -= jImp / mb * nx; b.py -= jImp / mb * ny;
+          impact(a, -rel / h); impact(b, -rel / h);
+        }
+        { // 접촉 마찰: 서로 맞닿은 면이 미끄러지지 않도록 → 맞물려 굴러감
+          const tx = -ny, ty = nx;
+          const slip = ((a.x - a.px) - (b.x - b.px)) * tx + ((a.y - a.py) - (b.y - b.py)) * ty + (a.w * a.r + b.w * b.r) * h;
+          const P = -slip / (3.5 * (1 / ma + 1 / mb)) * ROLL_GRIP;
+          a.px -= P / ma * tx; a.py -= P / ma * ty;
+          b.px += P / mb * tx; b.py += P / mb * ty;
+          a.w += 2.5 * P / (ma * a.r) / h;
+          b.w += 2.5 * P / (mb * b.r) / h;
+        }
+        a.x -= nx * ov * (mb / tot); a.y -= ny * ov * (mb / tot);
+        b.x += nx * ov * (ma / tot); b.y += ny * ov * (ma / tot);
+      }
+    }
+    // 겹침 보정으로 순간적으로 위로 솟구치지 않도록, 한 스텝에 올라갈 수 있는 거리 제한
+    for (const o of orbs) if (o.py - o.y > VUP) o.y = o.py - VUP;
+    for (const o of orbs) {
+      const vx = o.x - o.px, vy = o.y - o.py;
+      if (o.x < o.r) { o.x = o.r; if (vx < -VMIN) { o.px = o.x - vx * E; impact(o, -vx / h); } wallFriction(o, -1, 0, FLOOR_GRIP); }
+      if (o.x > JW - o.r) { o.x = JW - o.r; if (vx > VMIN) { o.px = o.x - vx * E; impact(o, vx / h); } wallFriction(o, 1, 0, FLOOR_GRIP); }
+      if (o.y > JH - o.r) {
+        o.y = JH - o.r;
+        if (vy > VMIN) { o.py = o.y + vy * E; impact(o, vy / h); }
+        wallFriction(o, 0, 1, FLOOR_GRIP); // 바닥에서 굴러감
+        o.px += (o.x - o.px) * 0.002;      // 약한 구름 저항
+      }
+    }
+    if (orbs.some(o => o.dead)) { const alive = orbs.filter(o => !o.dead); orbs.length = 0; orbs.push(...alive); }
+  }
+}
+
+function mergeOrbs(a, b) {
+  a.dead = b.dead = true;
+  const nt = a.tier + 1;
+  // 아래쪽 코어 위치에서 작게 태어나 서서히 커짐
+  const low = a.y > b.y ? a : b;
+  const n = makeOrb(nt, (a.x + b.x) / 2 * 0.5 + low.x * 0.5, (a.y + b.y) / 2 * 0.5 + low.y * 0.5, 0);
+  n.age = 1; // 합성 직후는 넘침 판정 유예
+  G.orbs.push(n);
+  const col = ORBS[nt].color;
+  for (let i = 0; i < 10 + nt * 3; i++) {
+    const ang = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 160;
+    jarFx.push({ x: n.x, y: n.y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, t: 0, life: 0.5, color: col });
+  }
+  jarTexts.push({ x: n.x, y: n.y - n.r, text: `${ORBS[nt].name}!`, color: col, size: 14 + nt * 2, t: 0, life: 0.9 });
+  shake = Math.max(shake, nt);
+
+  // 5단계 이상 합성 보상: 가끔 회복 아이템 알갱이가 튀어나옴
+  if (Math.random() < mergeHealChance(nt)) {
+    const type = mergeHealType(nt);
+    const h = makeHealOrb(type, Math.max(HEAL_R, Math.min(JW - HEAL_R, n.x)), Math.max(DANGER + 30, n.y - ORBS[nt].r - HEAL_R - 4));
+    h.age = 1;
+    G.orbs.push(h);
+    jarTexts.push({ x: h.x, y: h.y - 30, text: `${ITEMS[type].icon} ${ITEMS[type].name} 등장! 클릭해서 획득`, color: ITEMS[type].color, size: 15, t: 0, life: 1.8 });
+  }
+}
+
+// 합성실의 회복 아이템 알갱이 클릭 → 인벤토리로
+function tryCollectHeal() {
+  const { sc, ox, oy } = jarLayout();
+  const jx = (mouse.x - ox) / sc, jy = (mouse.y - oy) / sc;
+  const o = G.orbs.find(o => o.heal && !o.dead && Math.hypot(o.x - jx, o.y - jy) < o.r + 10);
+  if (!o) return false;
+  o.dead = true;
+  G.items[o.heal]++;
+  const it = ITEMS[o.heal];
+  jarTexts.push({ x: o.x, y: o.y - 20, text: `${it.icon} ${it.name} 획득!`, color: it.color, size: 18, t: 0, life: 1.2 });
+  for (let i = 0; i < 18; i++) { const a = Math.random() * 6.28; jarFx.push({ x: o.x, y: o.y, vx: Math.cos(a) * 140, vy: Math.sin(a) * 140, t: 0, life: 0.5, color: it.color }); }
+  G.orbs = G.orbs.filter(x => !x.dead);
+  save();
+  return true;
+}
+
+function updateMerge(dt) {
+  dropCd -= dt;
+  physics(dt);
+  for (const o of G.orbs) {
+    o.age += dt; o.sqT += dt;
+    if (!o.heal && o.age > 1.5 && o.y - o.r < DANGER) o.over += dt; else o.over = Math.max(0, o.over - dt * 2);
+    if (o.over > 2.5) {
+      o.dead = true;
+      jarTexts.push({ x: o.x, y: o.y, text: '넘침! 소실', color: '#ff5e7a', size: 18, t: 0, life: 1.2 });
+      for (let i = 0; i < 16; i++) { const a = Math.random() * 6.28; jarFx.push({ x: o.x, y: o.y, vx: Math.cos(a) * 150, vy: Math.sin(a) * 150, t: 0, life: 0.5, color: '#ff5e7a' }); }
+    }
+  }
+  if (G.orbs.some(o => o.dead)) { G.orbs = G.orbs.filter(o => !o.dead); save(); }
+  for (const p of jarFx) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.93; p.vy *= 0.93; }
+  for (const t of jarTexts) { t.t += dt; t.y -= 25 * dt; }
+  jarFx = jarFx.filter(p => p.t < p.life);
+  jarTexts = jarTexts.filter(t => t.t < t.life);
+  shake = Math.max(0, shake - dt * 25);
+}
+
+function drawOrb(x, y, r, tier, flash = 0, ang = 0) {
+  if (sprite('orb_' + tier, x, y, r * 2, r * 2, ang)) {
+    if (flash) { ctx.globalAlpha = 0.5; ctx.fillStyle = '#ff3b55'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
+    return;
+  }
+  const o = ORBS[tier];
+  ctx.fillStyle = flash > 0 ? '#ff3b55' : o.color;
+  ctx.shadowColor = o.color; ctx.shadowBlur = tier >= 6 ? 22 : 8;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.05, x, y, r);
+  g.addColorStop(0, 'rgba(255,255,255,.65)'); g.addColorStop(0.5, 'rgba(255,255,255,.05)'); g.addColorStop(1, 'rgba(0,0,0,.28)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  // 숫자·무늬는 구슬과 함께 회전 (하이라이트는 조명이라 고정)
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+  ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = Math.max(1.5, r * 0.08);
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.78, -0.5, 0.5); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.78, Math.PI - 0.5, Math.PI + 0.5); ctx.stroke();
+  ctx.fillStyle = '#0b0e17cc'; ctx.font = `bold ${Math.max(11, r * 0.6)}px system-ui, sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(tier, 0, 1);
+  ctx.restore();
+}
+
+function renderMerge() {
+  const { sc, ox, oy } = jarLayout();
+  ctx.save();
+  if (shake > 0) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+  ctx.translate(ox, oy); ctx.scale(sc, sc);
+
+  // 통
+  ctx.fillStyle = '#10162499'; ctx.fillRect(0, 0, JW, JH);
+  ctx.strokeStyle = '#3a4766'; ctx.lineWidth = 6;
+  ctx.beginPath(); ctx.moveTo(-3, -10); ctx.lineTo(-3, JH + 3); ctx.lineTo(JW + 3, JH + 3); ctx.lineTo(JW + 3, -10); ctx.stroke();
+
+  // 위험선
+  const danger = G.orbs.some(o => o.over > 0.3);
+  ctx.strokeStyle = danger ? `rgba(255,70,100,${0.6 + Math.sin(perfNow * 0.015) * 0.4})` : '#ff5e7a55';
+  ctx.lineWidth = 2; ctx.setLineDash([10, 8]);
+  ctx.beginPath(); ctx.moveTo(0, DANGER); ctx.lineTo(JW, DANGER); ctx.stroke(); ctx.setLineDash([]);
+
+  // 투하 미리보기
+  if (G.drops > 0) {
+    const r = ORBS[G.cur].r;
+    const x = Math.max(r, Math.min(JW - r, (mouse.x - ox) / sc));
+    ctx.strokeStyle = '#ffffff22'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x, DROP_Y); ctx.lineTo(x, JH); ctx.stroke();
+    ctx.globalAlpha = dropCd > 0 ? 0.35 : 0.9;
+    drawOrb(x, DROP_Y, r, G.cur);
+    ctx.globalAlpha = 1;
+  }
+
+  for (const o of G.orbs) {
+    const flash = o.over > 0.5 && Math.floor(perfNow / 120) % 2 === 0 ? 1 : 0;
+    const r = baseR(o) * (0.5 + 0.5 * easeOutBack(o.grow));
+    const wob = o.squash * Math.exp(-o.sqT * 9) * Math.cos(o.sqT * 28); // 감쇠 진동
+    ctx.save();
+    ctx.translate(o.x, o.y + r * wob); // 바닥 접점을 유지하도록 아래로 이동
+    ctx.scale(1 + wob * 0.8, 1 - wob);
+    if (o.heal) { ctx.rotate(o.ang); drawHealIcon(0, 0, r, o.heal, perfNow / 1000); }
+    else drawOrb(0, 0, r, o.tier, flash, o.ang);
+    ctx.restore();
+  }
+
+  // 마우스를 올린 코어: 판매 가격 안내
+  const hov = orbAtMouse();
+  if (hov && !hov.heal) {
+    ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 2.5; ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.arc(hov.x, hov.y, hov.r + 4, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    const label = `우클릭: 판매 +${sellPrice(hov.tier)} ${GOLD_ICON}`;
+    ctx.font = 'bold 13px system-ui, "Malgun Gothic", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const tw = ctx.measureText(label).width + 16, ly = Math.max(14, hov.y - hov.r - 18);
+    ctx.fillStyle = '#0d1220e6'; ctx.beginPath(); ctx.roundRect(hov.x - tw / 2, ly - 11, tw, 22, 11); ctx.fill();
+    ctx.fillStyle = '#ffe066'; ctx.fillText(label, hov.x, ly + 1);
+  }
+
+  for (const p of jarFx) { ctx.globalAlpha = 1 - p.t / p.life; ctx.fillStyle = p.color; ctx.fillRect(p.x - 2.5, p.y - 2.5, 5, 5); }
+  for (const t of jarTexts) {
+    ctx.globalAlpha = Math.min(1, (t.life - t.t) * 3);
+    ctx.font = `bold ${t.size}px system-ui, "Malgun Gothic", sans-serif`; ctx.fillStyle = t.color;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t.text, t.x, t.y);
+  }
+  ctx.globalAlpha = 1;
+
+  // NEXT
+  ctx.font = 'bold 14px system-ui, sans-serif'; ctx.fillStyle = '#8390ab'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText('NEXT', JW + 18, 20);
+  drawOrb(JW + 18 + ORBS[G.next].r, 30 + ORBS[G.next].r, ORBS[G.next].r, G.next);
+  ctx.font = '12px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = '#8390ab';
+  ctx.fillText('좌클릭: 떨어뜨리기', JW + 18, 220);
+  ctx.fillText('우클릭: 코어 판매', JW + 18, 238);
+  ctx.fillStyle = '#ffe066'; ctx.fillText(`→ ${GOLD_ICON}로 회복약 구매`, JW + 18, 256);
+  ctx.restore();
+
+  // 상단 정보바
+  const st = calcStats(G.orbs);
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+  ctx.font = 'bold 16px system-ui, "Malgun Gothic", sans-serif';
+  const items = [
+    [`남은 코어 ${G.drops}`, G.drops > 0 ? '#e8ecf5' : '#ff5e7a'],
+    [`${GOLD_ICON} ${G.gold.toLocaleString()}`, '#ffe066'],
+    [`전투력 ${st.power.toLocaleString()}`, '#ffe066'],
+    [`Lv${st.wt} ${WEAPONS[st.wt].name}`, ORBS[st.wt].color],
+  ];
+  const gap = Math.min(190, W / 4.2);
+  items.forEach(([t, c], i) => { ctx.fillStyle = c; ctx.fillText(t, W / 2 + (i - 1.5) * gap, TOP_BAR / 2 + 4); });
+}
+
+// 합성실 좌표에서 마우스 아래 코어
+function orbAtMouse() {
+  const { sc, ox, oy } = jarLayout();
+  const jx = (mouse.x - ox) / sc, jy = (mouse.y - oy) / sc;
+  return G.orbs.find(o => !o.dead && Math.hypot(o.x - jx, o.y - jy) < o.r + 4) || null;
+}
+
+// 코어 판매 → 골드. 무기를 결정하는 유일한 최고 단계 코어는 한 번 더 우클릭해야 팔림
+let sellConfirm = null;
+function trySellOrb() {
+  const o = orbAtMouse();
+  if (!o) return;
+  if (o.heal) { tryCollectHeal(); return; }
+  const st = calcStats(G.orbs);
+  const isWeapon = o.tier === st.wt && G.orbs.filter(x => !x.heal && x.tier === o.tier).length === 1;
+  if (isWeapon && (!sellConfirm || sellConfirm.id !== o.id || perfNow - sellConfirm.t > 2500)) {
+    sellConfirm = { id: o.id, t: perfNow };
+    jarTexts.push({ x: o.x, y: o.y - o.r - 10, text: '무기 코어! 팔면 무기 단계가 내려갑니다 · 한 번 더 우클릭', color: '#ffb84d', size: 14, t: 0, life: 2.2 });
+    return;
+  }
+  sellConfirm = null;
+  const g = sellPrice(o.tier);
+  o.dead = true; G.gold += g;
+  jarTexts.push({ x: o.x, y: o.y, text: `+${g} ${GOLD_ICON}`, color: '#ffe066', size: 18, t: 0, life: 1.1 });
+  for (let i = 0; i < 12; i++) { const a = Math.random() * 6.28; jarFx.push({ x: o.x, y: o.y, vx: Math.cos(a) * 130, vy: Math.sin(a) * 130, t: 0, life: 0.45, color: '#ffe066' }); }
+  G.orbs = G.orbs.filter(x => !x.dead);
+  save();
+}
+
+// 상점: 골드로 회복약 구매
+function buyItem(type) {
+  const it = ITEMS[type];
+  if (G.gold < it.price) { toast(`${GOLD_ICON} 골드가 부족합니다 (${it.price} 필요) · 합성실에서 코어를 우클릭해 파세요`, '#ff5e7a'); return; }
+  G.gold -= it.price; G.items[type]++;
+  toast(`${it.icon} ${it.name} 구매! (-${it.price} ${GOLD_ICON})`, '#ffe066');
+  save();
+}
+
+const easeOutBack = t => { const c = 1.7; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2; };
+
+// ===================================================================
+//  HUB — 메인 화면: 현재 최고 무기 턴어라운드
+// ===================================================================
+let hubSparks = [];
+
+// 무기 모델 (로컬 좌표, 중심 기준 가로 약 240). 단계가 오를수록 총열·장식이 늘어남
+function drawWeapon(tier, t) {
+  if (sprite('weapon_' + tier, 0, 0, 280, 150)) return;
+  const col = ORBS[tier].color;
+  const barrels = Math.min(1 + Math.floor((tier - 1) / 2), 5);
+  const bLen = 70 + tier * 8;
+
+  // 개머리판 & 손잡이
+  ctx.fillStyle = '#232c45'; ctx.strokeStyle = '#3d4b70'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-70, -14); ctx.lineTo(-118, -6); ctx.lineTo(-122, 26); ctx.lineTo(-70, 16); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-40, 18); ctx.lineTo(-18, 18); ctx.lineTo(-26, 62); ctx.lineTo(-48, 62); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+  // 총열
+  const bh = 7, gap = barrels > 1 ? Math.min(12, 40 / (barrels - 1)) : 0;
+  for (let i = 0; i < barrels; i++) {
+    const y = (i - (barrels - 1) / 2) * gap - bh / 2;
+    ctx.fillStyle = '#b9c4de'; ctx.fillRect(36, y, bLen, bh);
+    ctx.fillStyle = col; ctx.fillRect(36 + bLen - 8, y - 1, 10, bh + 2);
+  }
+
+  // 본체
+  const g = ctx.createLinearGradient(0, -26, 0, 26);
+  g.addColorStop(0, '#3a4766'); g.addColorStop(1, '#1a2136');
+  ctx.fillStyle = g; ctx.strokeStyle = col; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.roundRect(-74, -24, 116, 46, 10); ctx.fill(); ctx.stroke();
+
+  // 5단계+: 상단 지느러미
+  if (tier >= 5) {
+    ctx.fillStyle = col; ctx.globalAlpha = 0.85;
+    ctx.beginPath(); ctx.moveTo(-50, -24); ctx.lineTo(-20, -44 - tier * 2); ctx.lineTo(10, -24); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  // 7단계+: 총열 에너지 링
+  if (tier >= 7) {
+    ctx.strokeStyle = col; ctx.lineWidth = 3;
+    for (let i = 0; i < tier - 5; i++) {
+      const x = 52 + i * (bLen - 30) / (tier - 5);
+      ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 6 + i);
+      ctx.beginPath(); ctx.ellipse(x, 0, 5, 26 + barrels * 2, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // 중앙 코어 (박힌 최고 단계 코어)
+  const pulse = 1 + Math.sin(t * 4) * 0.08;
+  ctx.shadowColor = col; ctx.shadowBlur = 25;
+  ctx.fillStyle = col; ctx.beginPath(); ctx.arc(-16, -1, (11 + tier) * pulse, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.arc(-20, -6, 4 + tier * 0.4, 0, Math.PI * 2); ctx.fill();
+}
+
+function updateHub(dt) {
+  const st = calcStats(G.orbs), col = ORBS[st.wt].color;
+  if (Math.random() < dt * (6 + st.wt * 3)) {
+    hubSparks.push({ x: W / 2 + (Math.random() - .5) * 320, y: H * 0.62, vy: -30 - Math.random() * 60, t: 0, life: 1.5 + Math.random(), color: col, s: 2 + Math.random() * 2 });
+  }
+  for (const p of hubSparks) { p.t += dt; p.y += p.vy * dt; }
+  hubSparks = hubSparks.filter(p => p.t < p.life);
+}
+
+function renderHub() {
+  const st = calcStats(G.orbs), col = ORBS[st.wt].color, w = WEAPONS[st.wt], rec = recommendPower(G.stage);
+  const t = perfNow / 1000;
+  const cx = W / 2, cy = Math.max(170, (H - NAV_H) * 0.46);
+  const sc = Math.max(0.2, Math.min(1.6, (W - 40) / 300, (H - NAV_H) / 420)); // 창이 아주 작아도 음수가 되지 않게
+
+  // 배경 글로우 & 회전 광선
+  const bg = ctx.createRadialGradient(cx, cy, 10, cx, cy, 300 * sc);
+  bg.addColorStop(0, col + '33'); bg.addColorStop(1, 'transparent');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(t * 0.15);
+  ctx.fillStyle = col + '10';
+  for (let i = 0; i < 8; i++) { ctx.rotate(Math.PI / 4); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-40, 400); ctx.lineTo(40, 400); ctx.fill(); }
+  ctx.restore();
+
+  // 받침대
+  const py = cy + 95 * sc;
+  ctx.fillStyle = '#151c2e'; ctx.strokeStyle = col + '88'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(cx, py, 150 * sc, 26 * sc, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = col + '44';
+  ctx.beginPath(); ctx.ellipse(cx, py, 110 * sc, 18 * sc, 0, 0, Math.PI * 2); ctx.stroke();
+
+  // 턴어라운드: 가로 스케일을 cos 로 바꿔 Y축 회전처럼 보이게
+  const spin = Math.cos(t * 1.1);
+  ctx.save();
+  ctx.translate(cx, cy + Math.sin(t * 2) * 6 * sc);
+  ctx.scale(sc * (Math.abs(spin) < 0.06 ? 0.06 * Math.sign(spin || 1) : spin), sc);
+  if (spin < 0) ctx.filter = 'brightness(0.6)'; // 뒷면은 어둡게
+  drawWeapon(st.wt, t);
+  ctx.restore();
+
+  for (const p of hubSparks) { ctx.globalAlpha = 1 - p.t / p.life; ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, p.s, p.s); }
+  ctx.globalAlpha = 1;
+
+  // 체력 게이지 (좌상단)
+  drawHpBar(16, 18, Math.min(220, W * 0.32), 22, G.hp, st.hp);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.font = '12px system-ui, "Malgun Gothic", sans-serif';
+  ctx.fillStyle = G.hp <= 0 ? '#ff5e7a' : '#8390ab';
+  ctx.fillText(G.hp <= 0 ? `체력 없음 · 전투 불가 · ${regenText()}` : regenText(), 18, 44);
+
+  // 텍스트
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = 'bold 15px system-ui, sans-serif'; ctx.fillStyle = '#8390ab';
+  ctx.fillText(isBossStage(G.stage) ? `STAGE ${G.stage}  ·  ⚠ BOSS` : `STAGE ${G.stage}`, cx, 34);
+  ctx.font = `bold ${Math.round(30 * Math.min(1, sc + 0.2))}px system-ui, "Malgun Gothic", sans-serif`;
+  ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 16;
+  ctx.fillText(`Lv${st.wt} ${w.name}`, cx, 72); ctx.shadowBlur = 0;
+
+  const sy = py + 50 * sc + 20;
+  ctx.font = 'bold 26px system-ui, sans-serif'; ctx.fillStyle = st.power >= rec ? '#5ef0c0' : '#ffe066';
+  ctx.fillText(`전투력 ${st.power.toLocaleString()}`, cx, sy);
+  ctx.font = '14px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = '#8390ab';
+  ctx.fillText(`권장 전투력 ${rec.toLocaleString()} / 무기 Lv${recommendLv(G.stage)}`, cx, sy + 26);
+  ctx.fillText(`공격력 x${st.atk.toFixed(2)}  ·  최대 체력 ${st.hp}  ·  발사 ${w.shots}발  ·  남은 코어 ${G.drops}`, cx, sy + 46);
+  if (st.power < rec) { ctx.fillStyle = '#ffb84d'; ctx.fillText('합성실에서 더 강해지면 도전이 쉬워집니다', cx, sy + 68); }
+}
+
+// ===================================================================
+//  BATTLE — 스테이지 도전 (넓은 필드 + 장애물 + 따라가는 카메라 + 쿼터뷰)
+// ===================================================================
+let B = null;
+let hudSlots = []; // 전투 HUD 회복약 버튼 영역 (클릭 판정용)
+let hudSkill = null; // 전투 HUD 특수스킬 아이콘 (클릭 판정용)
+
+const WORLD_W = 2600, WORLD_H = 2000; // 필드 크기 (월드 단위)
+const TILT = 0.78;          // 쿼터뷰 기울기: 1 = 완전 탑뷰, 작을수록 더 비스듬히 내려다봄
+const CAMERA_LAG = 0.005;   // 카메라가 플레이어를 따라가는 지연 시간(초). 0.1~0.2 로 올리면 지연이 눈에 띔
+const CAMERA_MARGIN = 180;  // 필드 가장자리 밖으로 카메라가 넘어갈 수 있는 여유 (이때 원경이 보임)
+const FIELD_DEPTH = 90;     // 필드 앞면 두께 (공중에 떠 있는 섬처럼 보이게)
+const OBSTACLE_COUNT = 34;
+
+// 월드 → 화면 (정사영 쿼터뷰: 바닥은 y 를 TILT 만큼 눌러서 그리고, 높이 z 는 그대로 위로)
+const toSX = x => x - B.cam.x + W / 2;
+const toSY = (y, z = 0) => (y - B.cam.y) * TILT + H / 2 - z;
+const screenToWorld = (sx, sy) => ({ x: sx - W / 2 + B.cam.x, y: (sy - H / 2) / TILT + B.cam.y });
+const screenAngle = a => Math.atan2(Math.sin(a) * TILT, Math.cos(a)); // 월드 방향 → 화면에서 보이는 각도
+
+// ---------- 원경 (배경 이미지가 없을 때 쓰는 기본 도형) ----------
+const BACKDROP = (() => {
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  return {
+    stars: Array.from({ length: 220 }, () => ({ x: rnd(-2200, 2200), y: rnd(-1600, 1600), s: rnd(1, 2.6), a: rnd(0.3, 1) })),
+    rocks: Array.from({ length: 12 }, (_, i) => ({ x: -2000 + i * 360 + rnd(-80, 80), y: rnd(-700, 900), w: rnd(160, 380), h: rnd(60, 140) })),
+  };
+})();
+
+function renderBackdrop() {
+  const ox = B.cam.x - WORLD_W / 2, oy = (B.cam.y - WORLD_H / 2) * TILT;
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#05070f'); sky.addColorStop(1, '#151a36');
+  ctx.fillStyle = sky; ctx.fillRect(-50, -50, W + 100, H + 100);
+
+  // 가장 먼 층 (카메라 이동의 8%만 따라감)
+  const fx = W / 2 - ox * 0.08, fy = H / 2 - oy * 0.08;
+  if (IMG.bg_far) {
+    const s = Math.max(W, H) * 2.2;
+    ctx.drawImage(IMG.bg_far, fx - s / 2, fy - s / 2 * IMG.bg_far.height / IMG.bg_far.width, s, s * IMG.bg_far.height / IMG.bg_far.width);
+  } else {
+    for (const st of BACKDROP.stars) { ctx.globalAlpha = st.a; ctx.fillStyle = '#cfd8ff'; ctx.fillRect(fx + st.x, fy + st.y, st.s, st.s); }
+    ctx.globalAlpha = 1;
+    const pg = ctx.createRadialGradient(fx + 520, fy - 260, 40, fx + 520, fy - 260, 520);
+    pg.addColorStop(0, '#5a3d8a'); pg.addColorStop(0.7, '#2a1f4a'); pg.addColorStop(1, 'rgba(20,16,40,0)');
+    ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(fx + 520, fy - 260, 520, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // 중간 층 (카메라 이동의 30%) — 멀리 떠 있는 거대한 바위들
+  const mx = W / 2 - ox * 0.3, my = H / 2 - oy * 0.3;
+  if (IMG.bg_mid) {
+    const s = Math.max(W, H) * 2.6;
+    ctx.drawImage(IMG.bg_mid, mx - s / 2, my - s / 2 * IMG.bg_mid.height / IMG.bg_mid.width, s, s * IMG.bg_mid.height / IMG.bg_mid.width);
+  } else {
+    for (const r of BACKDROP.rocks) {
+      const x = mx + r.x, y = my + r.y;
+      ctx.fillStyle = '#1b2140';
+      ctx.beginPath(); ctx.ellipse(x, y, r.w / 2, r.h * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#11152b';
+      ctx.beginPath(); ctx.moveTo(x - r.w / 2, y); ctx.lineTo(x + r.w / 2, y); ctx.lineTo(x + r.w * 0.1, y + r.h * 1.4); ctx.lineTo(x - r.w * 0.15, y + r.h); ctx.closePath(); ctx.fill();
+    }
+  }
+}
+
+// ---------- 필드 (떠 있는 사각 플랫폼) ----------
+function renderField() {
+  const x0 = toSX(0), y0 = toSY(0), x1 = toSX(WORLD_W), y1 = toSY(WORLD_H);
+  // 앞면 (두께)
+  const fg = ctx.createLinearGradient(0, y1, 0, y1 + FIELD_DEPTH);
+  fg.addColorStop(0, '#273150'); fg.addColorStop(1, '#0d1120');
+  ctx.fillStyle = fg; ctx.fillRect(x0, y1, x1 - x0, FIELD_DEPTH);
+  // 윗면 (바닥)
+  if (IMG.floor) {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
+    ctx.translate(x0, y0); ctx.scale(1, TILT);
+    ctx.fillStyle = ctx.createPattern(IMG.floor, 'repeat');
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = '#18213a'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    ctx.strokeStyle = '#222d4c'; ctx.lineWidth = 1; ctx.beginPath();
+    const step = 80;
+    const gx0 = Math.max(0, Math.floor((B.cam.x - W / 2) / step) * step), gx1 = Math.min(WORLD_W, B.cam.x + W / 2);
+    const gy0 = Math.max(0, Math.floor((B.cam.y - H / TILT / 2) / step) * step), gy1 = Math.min(WORLD_H, B.cam.y + H / TILT / 2);
+    for (let x = gx0; x <= gx1; x += step) { ctx.moveTo(toSX(x), Math.max(y0, 0)); ctx.lineTo(toSX(x), Math.min(y1, H)); }
+    for (let y = gy0; y <= gy1; y += step) { ctx.moveTo(Math.max(x0, 0), toSY(y)); ctx.lineTo(Math.min(x1, W), toSY(y)); }
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#3d4b70'; ctx.lineWidth = 3; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+}
+
+// ---------- 장애물 ----------
+function genObstacles() {
+  const obs = [], cx = WORLD_W / 2, cy = WORLD_H / 2;
+  const center = o => o.kind === 'box' ? [o.x + o.w / 2, o.y + o.h / 2, Math.hypot(o.w, o.h) / 2] : [o.x, o.y, o.r];
+  const free = (x, y, rad) => Math.hypot(x - cx, y - cy) > 260 + rad &&
+    obs.every(o => { const [ox, oy, orad] = center(o); return Math.hypot(x - ox, y - oy) > rad + orad + 90; }); // 사이로 길이 나도록
+  for (let tries = 0; obs.length < OBSTACLE_COUNT && tries < 1000; tries++) {
+    if (Math.random() < 0.55) {
+      const w = 80 + Math.random() * 180, h = 60 + Math.random() * 140;
+      const x = 80 + Math.random() * (WORLD_W - w - 160), y = 80 + Math.random() * (WORLD_H - h - 160);
+      if (free(x + w / 2, y + h / 2, Math.hypot(w, h) / 2)) obs.push({ kind: 'box', x, y, w, h, z: 40 + Math.random() * 50 });
+    } else {
+      const r = 26 + Math.random() * 40;
+      const x = 80 + r + Math.random() * (WORLD_W - 160 - 2 * r), y = 80 + r + Math.random() * (WORLD_H - 160 - 2 * r);
+      if (free(x, y, r)) obs.push({ kind: 'pillar', x, y, r, z: 60 + Math.random() * 70 });
+    }
+  }
+  return obs;
+}
+
+// 원형 물체를 장애물·필드 경계 밖으로 밀어냄. 부딪혔으면 true
+function pushOut(o, r) {
+  let hit = false;
+  for (const b of B.obstacles) {
+    if (b.kind === 'box') {
+      const nx = Math.max(b.x, Math.min(o.x, b.x + b.w)), ny = Math.max(b.y, Math.min(o.y, b.y + b.h));
+      const dx = o.x - nx, dy = o.y - ny, d = Math.hypot(dx, dy);
+      if (d >= r) continue;
+      if (d === 0) { // 중심이 박스 안: 가장 가까운 면으로
+        const l = o.x - b.x, rr = b.x + b.w - o.x, t = o.y - b.y, bt = b.y + b.h - o.y, m = Math.min(l, rr, t, bt);
+        if (m === l) o.x = b.x - r; else if (m === rr) o.x = b.x + b.w + r; else if (m === t) o.y = b.y - r; else o.y = b.y + b.h + r;
+      } else { o.x = nx + dx / d * r; o.y = ny + dy / d * r; }
+      hit = true;
+    } else {
+      const dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy) || 0.01, min = r + b.r;
+      if (d < min) { o.x = b.x + dx / d * min; o.y = b.y + dy / d * min; hit = true; }
+    }
+  }
+  const cx = Math.max(r, Math.min(WORLD_W - r, o.x)), cy = Math.max(r, Math.min(WORLD_H - r, o.y));
+  if (cx !== o.x || cy !== o.y) { o.x = cx; o.y = cy; hit = true; }
+  return hit;
+}
+
+function pointBlocked(x, y) {
+  if (x < 0 || y < 0 || x > WORLD_W || y > WORLD_H) return true;
+  for (const b of B.obstacles) {
+    if (b.kind === 'box' ? (x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) : Math.hypot(x - b.x, y - b.y) < b.r) return true;
+  }
+  return false;
+}
+
+// ---------- 카메라 ----------
+function updateCamera(dt) {
+  const p = B.player, k = 1 - Math.exp(-dt / Math.max(0.0001, CAMERA_LAG));
+  B.cam.x += (p.x - B.cam.x) * k;
+  B.cam.y += (p.y - B.cam.y) * k;
+  // 필드 밖은 CAMERA_MARGIN 만큼만 보이도록 제한 (화면이 필드보다 크면 가운데 고정)
+  const clampAxis = (v, view, size) => view >= size + CAMERA_MARGIN * 2 ? size / 2
+    : Math.max(view / 2 - CAMERA_MARGIN, Math.min(size - view / 2 + CAMERA_MARGIN, v));
+  B.cam.x = clampAxis(B.cam.x, W, WORLD_W);
+  B.cam.y = clampAxis(B.cam.y, H / TILT, WORLD_H + FIELD_DEPTH / TILT);
+}
+
+// ---------- 전투 흐름 ----------
+function startBattle() {
+  clearKeys();
+  const st = calcStats(G.orbs);
+  if (G.hp <= 0) {
+    toast('체력이 없습니다! 회복약을 쓰거나 자연 회복을 기다리세요', '#ff5e7a');
+    return;
+  }
+  $('healMenu').classList.add('hidden');
+  const px = WORLD_W / 2, py = WORLD_H / 2;
+  B = {
+    stage: G.stage, wave: 0, waves: 3, queue: [], spawnT: 0, spawnCount: 0, betweenT: 1.2, t: 0, paused: false,
+    weapon: WEAPONS[st.wt], color: ORBS[st.wt].color, atk: st.atk, skill: 0, skillReady: false, menu: false, flashT: 0,
+    player: { x: px, y: py, r: 13, maxHp: st.hp, inv: 0, cd: 0, ang: 0, speed: 250, queued: false }, // 체력은 G.hp 를 그대로 사용
+    cam: { x: px, y: py },
+    obstacles: [], enemies: [], bullets: [], eBullets: [], parts: [], texts: [], pickups: [], rings: [],
+  };
+  B.obstacles = genObstacles();
+  bText(`STAGE ${B.stage}`, '#e8ecf5', 40, 1.4);
+  setScreen('battle');
+}
+
+function buildWave(w) {
+  const s = B.stage;
+  const pool = Object.entries(ENEMIES).filter(([, d]) => s >= d.minStage && enemyWeight(d, s) > 0)
+    .map(([k, d]) => [k, { weight: enemyWeight(d, s) }]);
+  const total = pool.reduce((a, [, d]) => a + d.weight, 0);
+  const boss = isBossStage(s) && w === B.waves - 1;
+  const count = boss ? 12 : waveSize(s, w);
+  const list = boss ? ['boss'] : [];
+  for (let i = 0; i < count; i++) {
+    let r = Math.random() * total;
+    for (const [k, d] of pool) { if ((r -= d.weight) <= 0) { list.push(k); break; } }
+  }
+  return list;
+}
+
+let enemyId = 0;
+// 화면 바로 바깥(카메라 시야 테두리 근처)의 빈 자리에서 등장
+function spawnEnemy(type) {
+  const d = ENEMIES[type], hw = W / 2 + 60, hh = H / TILT / 2 + 60;
+  let x, y, ok = false;
+  for (let i = 0; i < 40 && !ok; i++) {
+    const side = Math.floor(Math.random() * 4), t = Math.random() * 2 - 1;
+    x = B.cam.x + (side === 0 ? -hw : side === 1 ? hw : t * hw);
+    y = B.cam.y + (side === 2 ? -hh : side === 3 ? hh : t * hh);
+    ok = x > d.r && y > d.r && x < WORLD_W - d.r && y < WORLD_H - d.r && !pointBlocked(x, y);
+  }
+  if (d.spawn === 'ambush') { // 매복병: 플레이어 앞쪽 어딘가의 장애물 옆에 숨어서 대기
+    for (let i = 0; i < 60; i++) {
+      const o = B.obstacles[Math.floor(Math.random() * B.obstacles.length)];
+      if (!o) break;
+      const [ox, oy] = o.kind === 'box' ? [o.x + o.w / 2, o.y + o.h / 2] : [o.x, o.y];
+      const a = Math.random() * Math.PI * 2;
+      let cx = ox, cy = oy;
+      for (let k = 0; k < 40 && pointBlocked(cx, cy); k++) { cx += Math.cos(a) * 8; cy += Math.sin(a) * 8; }
+      cx += Math.cos(a) * (d.r + 4); cy += Math.sin(a) * (d.r + 4);
+      const pd = Math.hypot(cx - B.player.x, cy - B.player.y);
+      if (pd > 380 && pd < 950 && !pointBlocked(cx, cy) && cx > d.r && cy > d.r && cx < WORLD_W - d.r && cy < WORLD_H - d.r) { x = cx; y = cy; ok = true; break; }
+    }
+  }
+  if (!ok) { // 시야가 필드 끝에 걸려 바깥 자리가 없을 때: 플레이어에서 가장 먼 빈 자리
+    let best = 0;
+    for (let i = 0; i < 40; i++) {
+      const cx = d.r + Math.random() * (WORLD_W - 2 * d.r), cy = d.r + Math.random() * (WORLD_H - 2 * d.r);
+      const dist = Math.hypot(cx - B.player.x, cy - B.player.y);
+      if (!pointBlocked(cx, cy) && dist > best) { best = dist; x = cx; y = cy; }
+    }
+  }
+  // 변종: 5마리마다 1마리는 거대(크기↑, 체력 1.2배), 3마리마다 1마리는 날쌘(크기 0.8배, 속도 1.5배). 겹치면 거대 우선
+  let variant = null, rMul = 1, hpMul = 1, spdMul = 1;
+  if (type !== 'boss') {
+    const n = ++B.spawnCount;
+    if (n % 5 === 0) { variant = 'big'; rMul = 1.3; hpMul = 1.2; }
+    else if (n % 3 === 0) { variant = 'fast'; rMul = 0.8; spdMul = 1.5; }
+  }
+  const hp = d.hp * hpMult(B.stage) * hpMul;
+  B.enemies.push({ id: enemyId++, type, variant, x, y, r: d.r * rMul, hp, maxHp: hp, speed: d.speed * ENEMY_SPEED_SCALE * spdMul, color: d.color,
+    kx: 0, ky: 0, flash: 0, slideT: 0, slideDir: Math.random() < 0.5 ? 1 : -1, fireT: (d.fire || 0) * Math.random() + 0.8,
+    alpha: 1, st: d.start || '', stT: 0, coverT: 0, losT: 0, los: false, cloakCd: 1 + Math.random() * 2, stun: 0, bleedT: 0, bleedDps: 0 });
+}
+
+// ---------- 시야 / 엄폐 ----------
+// 두 점 사이에 장애물이 있으면 true (총알이 막히는지 판단)
+function lineBlocked(x1, y1, x2, y2) {
+  const n = Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 16);
+  for (let i = 1; i < n; i++) if (pointBlocked(x1 + (x2 - x1) * i / n, y1 + (y2 - y1) * i / n)) return true;
+  return false;
+}
+// 플레이어 반대편 장애물 뒤의 숨을 자리 찾기
+function findCover(e) {
+  const p = B.player;
+  let best = null, bd = Infinity;
+  for (const o of B.obstacles) {
+    const [ox, oy] = o.kind === 'box' ? [o.x + o.w / 2, o.y + o.h / 2] : [o.x, o.y];
+    const pd = Math.hypot(ox - p.x, oy - p.y);
+    if (pd < 200 || pd > 650 || Math.hypot(ox - e.x, oy - e.y) > 750) continue;
+    const nx = (ox - p.x) / pd, ny = (oy - p.y) / pd;
+    let cx = ox, cy = oy;
+    for (let k = 0; k < 40 && pointBlocked(cx, cy); k++) { cx += nx * 8; cy += ny * 8; }
+    cx += nx * (e.r + 6); cy += ny * (e.r + 6);
+    if (pointBlocked(cx, cy) || !lineBlocked(cx, cy, p.x, p.y)) continue;
+    const sd = Math.hypot(cx - e.x, cy - e.y);
+    if (sd < bd) { bd = sd; best = [cx, cy]; }
+  }
+  e.cover = !!best;
+  if (best) { e.cx = best[0]; e.cy = best[1]; }
+}
+
+// ---------- 적 행동 (AI). [방향x, 방향y, 속도배율] 을 돌려주면 그대로 이동, null 이면 기본(플레이어에게 돌진) ----------
+const AI = {
+  // 매복병: 장애물 옆에서 흐릿하게 숨어 있다가 가까이 오거나 맞으면 튀어나와 돌진
+  ambusher(e, d, dx, dy, dist, dt) {
+    if (e.st === 'lurk') {
+      e.alpha = Math.max(0.16, e.alpha - dt * 2);
+      e.lurkT = (e.lurkT || 0) + dt;
+      // 가까이 오거나, 맞거나, 너무 오래 숨었거나(AMBUSH_MAX_LURK초), 남은 적이 적으면 튀어나옴
+      if (dist < 220 || e.hp < e.maxHp || e.lurkT > AMBUSH_MAX_LURK || B.endgame) {
+        e.alpha = 1; bBurst(e.x, e.y, e.color, 10, 140);
+        if (dist < 350) { e.st = 'lunge'; e.stT = 0.55; e.lx = dx / dist; e.ly = dy / dist; } else e.st = 'chase';
+      }
+      return [0, 0, 0];
+    }
+    e.alpha = 1;
+    if (e.st === 'lunge') { e.stT -= dt; if (e.stT <= 0) e.st = 'chase'; return [e.lx, e.ly, 2.6]; }
+    return null;
+  },
+  // 엄폐병: 플레이어 반대편 장애물 뒤에 숨고, 옆으로 고개를 내밀어 조준(빨간 선) 후 사격하고 다시 숨음
+  sniper(e, d, dx, dy, dist, dt) {
+    const p = B.player;
+    e.coverT -= dt; e.losT -= dt;
+    if (e.losT <= 0) { e.losT = 0.15; e.los = !lineBlocked(e.x, e.y, p.x, p.y); }
+    if (e.coverT <= 0) { e.coverT = 3; findCover(e); }
+    if (B.endgame) { // 남은 적이 적으면 숨지 않고 직접 사냥하러 옴
+      e.st = 'hunt'; e.fireT -= dt;
+      if (e.los && dist < d.range && e.fireT <= 0) { enemyShoot(e, Math.atan2(dy, dx), d.bulletSpeed); e.fireT = 1.2; }
+      if (dist > 260 || !e.los) return [dx / dist, dy / dist, 1.2];
+      return [-dy / dist * e.slideDir, dx / dist * e.slideDir, 0.8];
+    }
+    if (dist < 150) { e.st = 'move'; return [-dx / dist, -dy / dist, 1.1]; } // 너무 가까우면 물러남
+    if (e.st === 'peek') {
+      if (e.los && dist < d.range) {
+        e.aimT -= dt;
+        if (e.aimT <= 0) { enemyShoot(e, Math.atan2(dy, dx), d.bulletSpeed); e.aimT = 0.28; if (--e.shots <= 0) { e.st = 'back'; e.coverT = Math.min(e.coverT, 0.6); } }
+        return [0, 0, 0];
+      }
+      e.stT -= dt; if (e.stT <= 0) e.st = 'back';
+      return [e.sx, e.sy, 0.8];
+    }
+    if (!e.cover) { // 숨을 곳이 없으면 거리를 두고 빙빙 돌며 사격
+      e.fireT -= dt;
+      if (e.los && dist < d.range && e.fireT <= 0) { enemyShoot(e, Math.atan2(dy, dx), d.bulletSpeed); e.fireT = 2.2; }
+      return dist < d.range * 0.7 ? [-dy / dist * e.slideDir, dx / dist * e.slideDir, 0.7] : null;
+    }
+    const tx = e.cx - e.x, ty = e.cy - e.y, td = Math.hypot(tx, ty);
+    if (td > 10) { if (e.st === 'hide') e.st = 'move'; return [tx / td, ty / td, e.st === 'back' ? 1.3 : 1]; }
+    if (e.st !== 'hide') { e.st = 'hide'; e.stT = 0.9 + Math.random() * 1.3; }
+    if (e.los) e.coverT = 0; // 더 이상 가려지지 않으면 다른 엄폐물로
+    e.stT -= dt;
+    if (e.stT <= 0) {
+      const s = Math.random() < 0.5 ? 1 : -1;
+      e.st = 'peek'; e.stT = 1.4; e.shots = 2; e.aimT = 0.55; e.sx = -dy / dist * s; e.sy = dx / dist * s;
+    }
+    return [0, 0, 0];
+  },
+  // 기만자: 지그재그로 다가오다 투명해져서 플레이어 등 뒤(조준 반대편)로 돌아가 기습. 처음 맞으면 분신 2개를 남기고 사라짐
+  trickster(e, d, dx, dy, dist, dt) {
+    const p = B.player;
+    e.cloakCd -= dt;
+    if (e.st === 'cloak') {
+      e.alpha = Math.max(0.06, e.alpha - dt * 3); e.stT -= dt;
+      const fx = p.x - Math.cos(p.ang) * 140, fy = p.y - Math.sin(p.ang) * 140;
+      const tx = fx - e.x, ty = fy - e.y, td = Math.hypot(tx, ty) || 1;
+      if (td < 30 || e.stT <= 0) { e.st = 'strike'; e.stT = 0.5; e.alpha = 1; e.lx = dx / dist; e.ly = dy / dist; bBurst(e.x, e.y, e.color, 8, 120); }
+      return [tx / td, ty / td, 1.5];
+    }
+    e.alpha = Math.min(1, e.alpha + dt * 4);
+    if (e.st === 'strike') { e.stT -= dt; if (e.stT <= 0) { e.st = 'approach'; e.cloakCd = 3.5; } return [e.lx, e.ly, 2.1]; }
+    if (dist < 280 && e.cloakCd <= 0) { e.st = 'cloak'; e.stT = 1.8; }
+    const s = Math.sin(B.t * 4 + e.id) * 0.9;
+    const ux = dx / dist - dy / dist * s, uy = dy / dist + dx / dist * s, l = Math.hypot(ux, uy) || 1;
+    return [ux / l, uy / l, 1];
+  },
+  decoy(e, d, dx, dy, dist) {
+    const s = Math.sin(B.t * 5 + e.id) * 0.5;
+    const ux = dx / dist - dy / dist * s, uy = dy / dist + dx / dist * s, l = Math.hypot(ux, uy) || 1;
+    return [ux / l, uy / l, 1];
+  },
+  // 자폭병: 가까워지면 속도를 올려 돌진 → 폭발 범위에 들어오면 점화(깜빡임 + 바닥 경고원) 후 폭발
+  bomber(e, d, dx, dy, dist, dt) {
+    if (e.st === 'fuse') {
+      e.stT -= dt;
+      e.flash = Math.floor(e.stT * (e.stT < 0.3 ? 24 : 12)) % 2 ? 0.05 : 0;
+      if (e.stT <= 0) { bomberBlast(e, true); return [0, 0, 0]; }
+      return [dx / dist, dy / dist, 0.3];
+    }
+    if (dist < d.blast * 0.8 + playerBodyR()) { e.st = 'fuse'; e.stT = d.fuse; }
+    return [dx / dist, dy / dist, dist < 320 ? 1.4 : 1];
+  },
+};
+
+// 플레이어 그림(스프라이트) 반지름. 적은 이 안으로 들어오지 못함
+const playerBodyR = () => B.player.r * 1.4;
+// 적을 플레이어 몸 밖으로 밀어냄. 닿아 있으면 true
+function separateFromPlayer(e) {
+  const p = B.player, minD = e.r + playerBodyR();
+  const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 0.01;
+  if (d < minD) { e.x = p.x + dx / d * minD; e.y = p.y + dy / d * minD; pushOut(e, e.r); }
+  return d < minD + 2;
+}
+
+// 자폭병 폭발. armed = 스스로 터짐(플레이어도 피해), 아니면 총에 맞아 터짐(주변 적만 피해)
+function bomberBlast(e, armed) {
+  const d = ENEMIES.bomber, p = B.player;
+  e.dead = true;
+  B.rings.push({ x: e.x, y: e.y, r: d.blast, t: 0, life: 0.4, color: '#ff7a2e' });
+  bBurst(e.x, e.y, '#ff7a2e', 34, 300); bBurst(e.x, e.y, '#ffe066', 14, 200);
+  shake = Math.max(shake, armed ? 12 : 8);
+  const dmg = ENEMIES.grunt.hp * hpMult(B.stage) * 1.5;
+  for (const o of B.enemies) {
+    if (o === e || o.dead) continue;
+    const ox = o.x - e.x, oy = o.y - e.y, od = Math.hypot(ox, oy) || 1;
+    if (od < d.blast + o.r) damageEnemy(o, dmg, { gain: false, kx: ox / od * 300, ky: oy / od * 300 });
+  }
+  if (armed && Math.hypot(p.x - e.x, p.y - e.y) < d.blast + p.r) hurt(e.x, e.y);
+}
+
+function splitTrickster(e) {
+  e.split = true;
+  for (const s of [-1, 1]) {
+    const a = Math.random() * Math.PI * 2;
+    B.enemies.push({ ...e, id: enemyId++, type: 'decoy', look: 'trickster', fragile: true, life: 7, st: '', alpha: 1,
+      x: e.x + Math.cos(a) * 30 * s, y: e.y + Math.sin(a) * 30 * s, kx: Math.cos(a) * 260 * s, ky: Math.sin(a) * 260 * s });
+  }
+  e.st = 'cloak'; e.stT = 1.8; // 본체는 분신 사이로 사라짐
+  bBurst(e.x, e.y, e.color, 14, 160);
+}
+
+// 적에게 피해 주기 (일반 공격이면 스킬 게이지 충전)
+function damageEnemy(e, dmg, src) {
+  if (e.dead) return;
+  if (e.fragile) dmg = e.hp;
+  const before = e.hp;
+  e.hp -= dmg;
+  if (src) {
+    e.flash = 0.08;
+    if (src.gain && !e.fragile) addSkill(Math.min(dmg, before) / e.maxHp * (e.type === 'boss' ? SKILL_GAIN_BOSS : SKILL_GAIN));
+    if (src.kx && e.type !== 'boss') { e.kx += src.kx; e.ky += src.ky; }
+    if (e.type === 'trickster' && !e.split && e.hp > 0) splitTrickster(e);
+  }
+  if (e.hp <= 0) {
+    e.dead = true;
+    if (e.type === 'bomber') bomberBlast(e, false); // 쏴서 터뜨리면 주변 적이 휘말림
+    if (!e.fragile) dropLoot(e);
+    bBurst(e.x, e.y, e.color, e.type === 'boss' ? 60 : 10 + e.r / 2, e.type === 'boss' ? 320 : 160);
+    if (e.type === 'boss') shake = 18;
+  }
+}
+
+function addSkill(v) {
+  B.skill = Math.min(1, B.skill + v);
+  if (B.skill >= 1 && !B.skillReady) {
+    B.skillReady = true;
+    toast(`${SKILLS[B.weapon.skill].icon} ${SKILLS[B.weapon.skill].name} 준비 완료! (아이콘 클릭 / R)`, SKILLS[B.weapon.skill].color);
+  }
+}
+
+// 특수스킬 사용 (게이지가 가득 찼을 때)
+function useSkill() {
+  if (!B || mode !== 'battle' || B.paused || B.skill < 1) return;
+  B.skill = 0; B.skillReady = false;
+  const p = B.player, w = B.weapon, base = w.dmg * B.atk, a = p.ang, sk = SKILLS[w.skill], col = sk.color;
+  const aim = screenToWorld(mouse.x, mouse.y), td = Math.max(60, Math.min(520, Math.hypot(aim.x - p.x, aim.y - p.y)));
+  const shot = (ang, o) => B.bullets.push(Object.assign({
+    x: p.x + Math.cos(ang) * 18, y: p.y + Math.sin(ang) * 18, vx: Math.cos(ang) * o.speed, vy: Math.sin(ang) * o.speed,
+    hit: new Set(), skill: true, pierce: 0, life: 1.2, color: col }, o));
+  if (w.skill === 'pierce') shot(a, { speed: 1150, r: 13, dmg: base * 10, pierce: 999, ghost: true, life: 1.6, kb: 240 });
+  else if (w.skill === 'bleed') for (let i = 0; i < 7; i++) shot(a + (i / 6 - 0.5) * 0.7, { speed: 820, r: 6, dmg: base * 1.5, pierce: 2, bleed: { t: 4, dps: base * 2.5 } });
+  else if (w.skill === 'flash') shot(a, { speed: 700, r: 8, dmg: 0, life: td / 700, boom: { radius: 280, dmg: base * 2, stun: 3, flash: true } });
+  else if (w.skill === 'blast') shot(a, { speed: 760, r: 10, dmg: 0, life: td / 760, boom: { radius: 175, dmg: base * 12, kb: 380 } });
+  else if (w.skill === 'nova') for (let i = 0; i < 32; i++) shot(i / 32 * Math.PI * 2, { speed: 800, r: 8, dmg: base * 5, pierce: 99, ghost: true, life: 1.3 });
+  bText(`${sk.icon} ${sk.name}!`, col, 30, 0.8);
+  shake = Math.max(shake, 6);
+}
+
+// 폭발 (섬광탄·폭발탄)
+function explode(b) {
+  const o = b.boom, col = b.color;
+  for (const e of B.enemies) {
+    if (e.dead) continue;
+    const dx = e.x - b.x, dy = e.y - b.y, dd = Math.hypot(dx, dy) || 1;
+    if (dd > o.radius + e.r) continue;
+    const kb = o.kb || 0;
+    damageEnemy(e, o.dmg, { gain: false, kx: dx / dd * kb, ky: dy / dd * kb });
+    if (o.stun) {
+      e.stun = Math.max(e.stun, o.stun); e.alpha = 1; // 숨은 적도 드러남
+      if (e.st === 'cloak') { e.st = 'approach'; e.cloakCd = 3; }
+      if (e.st === 'lurk') e.st = 'chase';
+    }
+  }
+  B.rings.push({ x: b.x, y: b.y, r: o.radius, t: 0, life: 0.45, color: col });
+  if (o.flash) B.flashT = 0.35;
+  bBurst(b.x, b.y, col, 40, 360);
+  shake = Math.max(shake, o.flash ? 8 : 14);
+}
+
+function openBattleMenu() {
+  B.paused = true; B.menu = true; clearKeys();
+  showOverlay('일시정지',
+    `전투를 그만두고 <b>메인화면</b>으로 나갈까요?<br><span style="opacity:.7">나가면 이번 전투 보상은 없습니다 (체력은 그대로 유지)</span><br>
+     <span style="opacity:.7">Esc 한 번 더 = 메인화면 · P = 계속하기</span>`,
+    '메인화면으로', exitBattle, '#8ab4ff', '계속하기', resumeBattle);
+}
+function resumeBattle() { $('overlay').classList.add('hidden'); B.menu = false; B.paused = false; clearKeys(); }
+function exitBattle() { $('overlay').classList.add('hidden'); B.menu = false; clearKeys(); save(); setScreen('hub'); }
+
+function bText(text, color, size, life) { B.texts.push({ text, color, size, life, t: 0 }); }
+
+function bBurst(x, y, color, n, spd) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, s = spd * (0.3 + Math.random() * 0.7);
+    B.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.3 + Math.random() * 0.4, t: 0, color, size: 2 + Math.random() * 3 });
+  }
+}
+
+function fire() {
+  const p = B.player, w = B.weapon, ang = p.ang;
+  for (let i = 0; i < w.shots; i++) {
+    const f = w.shots > 1 ? i / (w.shots - 1) - 0.5 : 0;
+    const a = ang + f * w.spread, off = f * w.parallel;
+    B.bullets.push({
+      x: p.x + Math.cos(ang) * 18 + Math.cos(ang + Math.PI / 2) * off,
+      y: p.y + Math.sin(ang) * 18 + Math.sin(ang + Math.PI / 2) * off,
+      vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, r: w.size,
+      dmg: w.dmg * B.atk, pierce: w.pierce, life: 1.2, hit: new Set(),
+    });
+  }
+}
+
+function enemyShoot(e, ang, speed = 230) {
+  B.eBullets.push({ x: e.x, y: e.y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed, r: 5, life: 5 });
+}
+
+function hurt(fromX, fromY) {
+  const p = B.player;
+  if (p.inv > 0) return;
+  G.hp = Math.max(0, G.hp - 1); p.inv = 1.4; shake = 10;
+  if (G.hp >= maxHp() - 1) G.regenAt = Date.now(); // 가득 찬 상태에서 처음 맞으면 회복 타이머 시작
+  bBurst(p.x, p.y, '#ff5d6c', 18, 200);
+  for (const e of B.enemies) {
+    const d = Math.hypot(e.x - p.x, e.y - p.y) || 1;
+    if (d < 120) { e.kx += (e.x - p.x) / d * 400; e.ky += (e.y - p.y) / d * 400; }
+  }
+  if (G.hp <= 0) endBattle(false);
+}
+
+function dropLoot(e) {
+  if (e.type === 'boss') B.pickups.push({ x: e.x, y: e.y, type: 'large', life: 25 });
+  else if (Math.random() < (BATTLE_DROP[e.type] || 0)) B.pickups.push({ x: e.x, y: e.y, type: 'small', life: 12 });
+}
+
+function updateBattle(dt) {
+  B.t += dt;
+  const p = B.player;
+
+  // 이동 (장애물에 막히면 미끄러지듯 옆으로)
+  const mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  const my = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+  const len = Math.hypot(mx, my) || 1;
+  p.x += mx / len * p.speed * dt; p.y += my / len * p.speed * dt;
+  pushOut(p, p.r);
+  p.inv = Math.max(0, p.inv - dt);
+  updateCamera(dt);
+
+  // 조준: 마우스 화면 좌표 → 월드 좌표
+  const aim = screenToWorld(mouse.x, mouse.y);
+  p.ang = Math.atan2(aim.y - p.y, aim.x - p.x);
+  // 사격: 클릭하면 한 발, 누르고 있으면 연사 (발사 간격은 무기 연사력)
+  p.cd = Math.max(0, p.cd - dt);
+  if (p.cd <= 0 && (mouse.down || p.queued)) { fire(); p.cd = B.weapon.rate; p.queued = false; }
+  B.flashT = Math.max(0, B.flashT - dt);
+
+  // 웨이브 진행
+  if (B.betweenT > 0) {
+    B.betweenT -= dt;
+    if (B.betweenT <= 0) {
+      B.queue = buildWave(B.wave);
+      bText(B.queue[0] === 'boss' ? '⚠ BOSS' : `WAVE ${B.wave + 1} / ${B.waves}`, B.queue[0] === 'boss' ? '#ff3b6b' : '#ffe066', 34, 1.3);
+    }
+  } else if (B.queue.length) {
+    B.spawnT -= dt;
+    if (B.spawnT <= 0) { spawnEnemy(B.queue.shift()); B.spawnT = Math.max(0.25, 0.6 - B.stage * 0.02); }
+  } else if (B.enemies.length === 0) {
+    if (B.wave < B.waves - 1) { B.wave++; B.betweenT = 1.3; }
+    else { endBattle(true); return; }
+  }
+
+  // 아군 총알 (장애물에 맞으면 사라짐)
+  for (const b of B.bullets) {
+    b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+    if (b.life <= 0) { b.dead = true; if (b.boom) explode(b); continue; }
+    if (!b.ghost && pointBlocked(b.x, b.y)) { // ghost(관통탄·노바)는 벽도 뚫음
+      b.dead = true;
+      if (b.boom) { b.x -= b.vx * dt; b.y -= b.vy * dt; explode(b); } else bBurst(b.x, b.y, '#8390ab', 3, 60);
+      continue;
+    }
+    for (const e of B.enemies) {
+      if (e.dead || b.hit.has(e)) continue;
+      const dx = e.x - b.x, dy = e.y - b.y;
+      if (dx * dx + dy * dy < (e.r + b.r) ** 2) {
+        if (b.boom) { b.dead = true; explode(b); break; }
+        b.hit.add(e);
+        const bl = Math.hypot(b.vx, b.vy) || 1, kb = b.kb || 60;
+        if (b.bleed) { e.bleedDps = Math.max(e.bleedT > 0 ? e.bleedDps : 0, b.bleed.dps); e.bleedT = b.bleed.t; }
+        damageEnemy(e, b.dmg, { gain: !b.skill, kx: b.vx / bl * kb, ky: b.vy / bl * kb });
+        if (b.pierce-- <= 0) { b.dead = true; break; }
+      }
+    }
+  }
+
+  // 적
+  // 웨이브 막바지(더 나올 적이 없고 남은 진짜 적이 몇 안 됨): 숨은 적이 모두 나와서 공격
+  const wasEnd = B.endgame;
+  B.endgame = B.betweenT <= 0 && !B.queue.length && B.enemies.filter(e => !e.dead && e.type !== 'decoy').length <= ENDGAME_LEFT;
+  if (B.endgame && !wasEnd && B.enemies.some(e => e.alpha < 0.5 || e.st === 'lurk' || e.type === 'sniper')) bText('숨어 있던 적이 몰려옵니다!', '#ffb84d', 24, 1.2);
+  for (const e of B.enemies) {
+    if (e.dead) continue;
+    const d = ENEMIES[e.type];
+    const dx = p.x - e.x, dy = p.y - e.y, dist = Math.hypot(dx, dy) || 1;
+    e.flash = Math.max(0, e.flash - dt);
+    if (e.life !== undefined && (e.life -= dt) <= 0) { e.dead = true; bBurst(e.x, e.y, '#8390ab', 8, 100); continue; } // 분신 소멸
+    if (e.bleedT > 0) { // 출혈: 계속 피해
+      e.bleedT -= dt;
+      if (Math.random() < dt * 8) B.parts.push({ x: e.x + (Math.random() - .5) * e.r, y: e.y, vx: 0, vy: 40, life: 0.4, t: 0, color: '#ff2e4d', size: 3 });
+      damageEnemy(e, e.bleedDps * dt, null);
+      if (e.dead) continue;
+    }
+    if (e.stun > 0) { // 기절: 움직이지도 공격하지도 않음
+      e.stun -= dt;
+      e.x += e.kx * dt; e.y += e.ky * dt; pushOut(e, e.r); separateFromPlayer(e);
+      e.kx *= Math.pow(0.02, dt); e.ky *= Math.pow(0.02, dt);
+      continue;
+    }
+    let ux = dx / dist, uy = dy / dist, spd = e.speed;
+    const act = AI[e.type] && AI[e.type](e, d, dx, dy, dist, dt);
+    if (mode !== 'battle') return; // 자폭으로 전투가 끝났을 때
+    if (e.dead) continue;
+    if (act) { ux = act[0]; uy = act[1]; spd = e.speed * act[2]; }
+    else if (e.type === 'shooter' && dist < d.range) { ux = -dy / dist * 0.6; uy = dx / dist * 0.6; }
+    if (e.slideT > 0 && spd > 0) { // 장애물에 걸렸을 때: 옆으로 돌아가기
+      e.slideT -= dt;
+      const sx = -uy * e.slideDir * 1.3, sy = ux * e.slideDir * 1.3;
+      ux += sx; uy += sy;
+      const ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul;
+    }
+    const ox = e.x, oy = e.y, want = spd * dt;
+    e.x += (ux * spd + e.kx) * dt; e.y += (uy * spd + e.ky) * dt;
+    if (pushOut(e, e.r) && spd > 0 && Math.hypot(e.x - ox, e.y - oy) < want * 0.4 && e.slideT <= 0) {
+      e.slideT = 0.7; if (Math.random() < 0.3) e.slideDir *= -1;
+    }
+    e.kx *= Math.pow(0.02, dt); e.ky *= Math.pow(0.02, dt);
+    if (d.fire) {
+      e.fireT -= dt;
+      if (e.fireT <= 0) {
+        e.fireT = d.fire;
+        if (d.radial) { const off = Math.random(); for (let i = 0; i < d.radial; i++) enemyShoot(e, off + i / d.radial * Math.PI * 2, d.bulletSpeed); }
+        else if (dist < d.range + 80) enemyShoot(e, Math.atan2(dy, dx), d.bulletSpeed);
+      }
+    }
+    if (separateFromPlayer(e)) { // 닿음
+      if (e.type === 'decoy') { e.dead = true; bBurst(e.x, e.y, '#8390ab', 10, 120); bText('가짜!', '#e08cff', 22, 0.6); continue; }
+      if (e.type === 'bomber') { bomberBlast(e, true); if (mode !== 'battle') return; continue; }
+      hurt(e.x, e.y); if (mode !== 'battle') return;
+    }
+  }
+  for (const r of B.rings) { r.t += dt; if (r.t > r.life) r.dead = true; }
+
+  // 적 총알
+  for (const b of B.eBullets) {
+    b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+    if (b.life <= 0 || pointBlocked(b.x, b.y)) b.dead = true;
+    else if (Math.hypot(b.x - p.x, b.y - p.y) < b.r + p.r - 3) { b.dead = true; hurt(b.x, b.y); if (mode !== 'battle') return; }
+  }
+
+  // 회복약 줍기 (가까이 가면 끌려옴)
+  for (const it of B.pickups) {
+    it.life -= dt;
+    if (it.life <= 0) { it.dead = true; continue; }
+    const dx = p.x - it.x, dy = p.y - it.y, d = Math.hypot(dx, dy) || 1;
+    if (d < 100) { it.x += dx / d * 320 * dt; it.y += dy / d * 320 * dt; }
+    if (d < p.r + 14) {
+      it.dead = true; G.items[it.type]++;
+      toast(`${ITEMS[it.type].icon} ${ITEMS[it.type].name} 획득! (${ITEMS[it.type].key} 키로 사용)`, ITEMS[it.type].color);
+      bBurst(it.x, it.y, ITEMS[it.type].color, 12, 120);
+      save();
+    }
+  }
+
+  for (const q of B.parts) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.92; q.vy *= 0.92; if (q.t > q.life) q.dead = true; }
+  for (const t of B.texts) { t.t += dt; if (t.t > t.life) t.dead = true; }
+  shake = Math.max(0, shake - dt * 30);
+  for (const k of ['bullets', 'eBullets', 'enemies', 'parts', 'texts', 'pickups', 'rings']) B[k] = B[k].filter(o => !o.dead);
+}
+
+// ---------- 그리기 (이미지가 있으면 이미지, 없으면 기본 도형) ----------
+function drawObstacle(b) {
+  if (b.kind === 'box') {
+    const x = toSX(b.x), yTop = toSY(b.y, b.z), topH = b.h * TILT, yBase = toSY(b.y + b.h);
+    if (x > W || x + b.w < 0 || yBase < 0 || yTop > H) return;
+    if (IMG.obstacle_box) { ctx.drawImage(IMG.obstacle_box, x, yTop, b.w, yBase - yTop); return; }
+    ctx.fillStyle = '#2b3554'; ctx.fillRect(x, yTop + topH, b.w, b.z);           // 앞면
+    ctx.fillStyle = '#56668f'; ctx.fillRect(x, yTop, b.w, topH);                 // 윗면
+    ctx.strokeStyle = '#7383ad'; ctx.lineWidth = 2; ctx.strokeRect(x, yTop, b.w, topH);
+  } else {
+    const x = toSX(b.x), yTop = toSY(b.y, b.z), yBase = toSY(b.y), ry = b.r * TILT;
+    if (x + b.r < 0 || x - b.r > W || yBase + ry < 0 || yTop - ry > H) return;
+    if (IMG.obstacle_pillar) { ctx.drawImage(IMG.obstacle_pillar, x - b.r, yTop - ry, b.r * 2, yBase - yTop + ry * 2); return; }
+    ctx.fillStyle = '#2b3554';
+    ctx.beginPath(); ctx.ellipse(x, yBase, b.r, ry, 0, 0, Math.PI); ctx.lineTo(x - b.r, yTop); ctx.lineTo(x + b.r, yTop); ctx.fill(); // 몸통
+    ctx.fillRect(x - b.r, yTop, b.r * 2, yBase - yTop);
+    ctx.fillStyle = '#56668f'; ctx.beginPath(); ctx.ellipse(x, yTop, b.r, ry, 0, 0, Math.PI * 2); ctx.fill();          // 윗면
+    ctx.strokeStyle = '#7383ad'; ctx.lineWidth = 2; ctx.stroke();
+  }
+}
+
+function drawEnemy(e) {
+  const sx = toSX(e.x), sy = toSY(e.y, e.r);
+  if (sx < -80 || sx > W + 80 || sy < -80 || sy > H + 80) return;
+  // 엄폐병이 고개를 내밀고 조준 중: 빨간 조준선 (곧 쏜다는 신호)
+  if (e.type === 'sniper' && e.st === 'peek' && e.los && e.stun <= 0) {
+    ctx.strokeStyle = `rgba(255,60,80,${0.35 + 0.35 * Math.sin(perfNow / 40)})`; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(toSX(B.player.x), toSY(B.player.y, B.player.r + 4)); ctx.stroke();
+  }
+  // 자폭병 점화: 바닥에 폭발 범위 경고원 (점점 차오름)
+  if (e.type === 'bomber' && e.st === 'fuse') {
+    const R = ENEMIES.bomber.blast, k = Math.max(0, Math.min(1, 1 - e.stT / ENEMIES.bomber.fuse)), gx = toSX(e.x), gy = toSY(e.y);
+    ctx.fillStyle = 'rgba(255,90,40,.18)'; ctx.strokeStyle = 'rgba(255,120,60,.85)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(gx, gy, R, R * TILT, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,90,40,.3)';
+    ctx.beginPath(); ctx.ellipse(gx, gy, R * k, R * k * TILT, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = e.alpha;
+  const hidden = e.alpha < 0.5;
+  if (!sprite('enemy_' + (e.look || e.type), sx, sy, e.r * 2.4, e.r * 2.4)) {
+    ctx.fillStyle = e.flash > 0 ? '#fff' : e.color;
+    ctx.beginPath(); ctx.arc(sx, sy, e.r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0b0e1799'; ctx.beginPath(); ctx.arc(sx, sy, e.r * 0.45, 0, Math.PI * 2); ctx.fill();
+    if (e.type === 'bomber') { // 자폭병: 머리 위 도화선 불꽃
+      ctx.strokeStyle = '#2a1a10'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx, sy - e.r); ctx.lineTo(sx + 4, sy - e.r - 6); ctx.stroke();
+      ctx.fillStyle = Math.floor(perfNow / 80) % 2 ? '#ffe066' : '#ff7a2e';
+      ctx.beginPath(); ctx.arc(sx + 4, sy - e.r - 7, 3, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (e.flash > 0) {
+    ctx.globalAlpha = 0.6 * e.alpha; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(sx, sy, e.r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  if (hidden) return; // 숨어 있을 때는 테두리·체력바도 감춤
+  // 변종 표시: 거대 = 붉은 테두리, 날쌘 = 하늘색 테두리
+  if (e.variant) {
+    ctx.strokeStyle = e.variant === 'big' ? '#ff5e7a' : '#5ee0ff'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(sx, sy, e.r + 3, 0, Math.PI * 2); ctx.stroke();
+  }
+  // 기절: 머리 위에서 도는 별
+  if (e.stun > 0) {
+    ctx.fillStyle = '#fff6a8';
+    for (let i = 0; i < 3; i++) {
+      const a = perfNow / 180 + i * Math.PI * 2 / 3;
+      ctx.beginPath(); ctx.arc(sx + Math.cos(a) * (e.r + 4), sy - e.r - 4 + Math.sin(a) * 4, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  // 적마다 머리 위에 따라다니는 체력바 (출혈 중이면 빨간 테두리)
+  const bw = Math.max(26, e.r * 2), bh = e.type === 'boss' ? 7 : 5, bx = sx - bw / 2, by = sy - e.r * 1.2 - 10;
+  const ratio = Math.max(0, e.hp / e.maxHp);
+  ctx.fillStyle = e.bleedT > 0 ? '#ff2e4d' : '#000b'; ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+  ctx.fillStyle = '#000b'; ctx.fillRect(bx, by, bw, bh);
+  ctx.fillStyle = ratio > 0.5 ? '#5eea7a' : ratio > 0.25 ? '#ffd23f' : '#ff4d5e';
+  ctx.fillRect(bx, by, bw * ratio, bh);
+}
+
+function drawPlayer() {
+  const p = B.player;
+  if (p.inv > 0 && Math.floor(p.inv * 14) % 2 === 0) return;
+  const sx = toSX(p.x), sy = toSY(p.y, p.r + 4), sa = screenAngle(p.ang);
+  if (sprite('player', sx, sy, p.r * 2.8, p.r * 2.8)) {
+    sprite('player_gun', sx + Math.cos(sa) * 14, sy + Math.sin(sa) * 14, 32, 14, sa);
+    return;
+  }
+  ctx.save(); ctx.translate(sx, sy); ctx.rotate(sa);
+  ctx.fillStyle = '#c9d4ee'; ctx.fillRect(4, -4, 18, 8); ctx.restore();
+  ctx.fillStyle = '#e8ecf5'; ctx.shadowColor = B.color; ctx.shadowBlur = 18;
+  ctx.beginPath(); ctx.arc(sx, sy, p.r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.fillStyle = B.color; ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawPickup(it) {
+  if (it.life < 3 && Math.floor(it.life * 8) % 2 === 0) return;
+  drawHealIcon(toSX(it.x), toSY(it.y, 14 + Math.sin(perfNow / 200) * 3), it.type === 'large' ? 13 : 10, it.type, perfNow / 1000);
+}
+
+function drawMinimap() {
+  const mw = Math.min(170, W * 0.24), mh = mw * WORLD_H / WORLD_W, x0 = W - mw - 16, y0 = 16, k = mw / WORLD_W;
+  ctx.fillStyle = '#0b0e17cc'; ctx.fillRect(x0, y0, mw, mh);
+  ctx.fillStyle = '#2a3450';
+  for (const b of B.obstacles) {
+    if (b.kind === 'box') ctx.fillRect(x0 + b.x * k, y0 + b.y * k, b.w * k, b.h * k);
+    else { ctx.beginPath(); ctx.arc(x0 + b.x * k, y0 + b.y * k, b.r * k, 0, Math.PI * 2); ctx.fill(); }
+  }
+  for (const e of B.enemies) { if (e.alpha < 0.5) continue; ctx.fillStyle = e.type === 'boss' ? '#ff3b6b' : e.color; ctx.fillRect(x0 + e.x * k - 1.5, y0 + e.y * k - 1.5, 3, 3); }
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x0 + B.player.x * k, y0 + B.player.y * k, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#8ab4ff88'; ctx.lineWidth = 1;
+  ctx.strokeRect(x0 + (B.cam.x - W / 2) * k, y0 + (B.cam.y - H / TILT / 2) * k, W * k, H / TILT * k);
+  ctx.strokeStyle = '#3d4b70'; ctx.strokeRect(x0, y0, mw, mh);
+}
+
+// 남은 적이 적을 때: 화면 밖 적의 방향을 화면 가장자리 화살표로 표시
+function drawEnemyArrows() {
+  if (B.betweenT > 0 || B.queue.length) return;
+  const left = B.enemies.filter(e => !e.dead && e.type !== 'decoy');
+  if (!left.length || left.length > ENDGAME_LEFT + 2) return;
+  const m = 34, cx = W / 2, cy = H / 2, pulse = 0.6 + 0.4 * Math.sin(perfNow / 150);
+  for (const e of left) {
+    const sx = toSX(e.x), sy = toSY(e.y, e.r);
+    if (sx > 0 && sx < W && sy > 0 && sy < H) continue; // 화면 안에 보이면 생략
+    const ang = Math.atan2(sy - cy, sx - cx);
+    // 화면 테두리(여백 m)와 만나는 지점
+    const kx = (W / 2 - m) / Math.abs(Math.cos(ang) || 1e-6), ky = (H / 2 - m) / Math.abs(Math.sin(ang) || 1e-6), k = Math.min(kx, ky);
+    const ax = cx + Math.cos(ang) * k, ay = cy + Math.sin(ang) * k;
+    const dist = Math.round(Math.hypot(e.x - B.player.x, e.y - B.player.y) / 10);
+    ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang);
+    ctx.globalAlpha = pulse; ctx.fillStyle = e.color; ctx.shadowColor = e.color; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-8, -11); ctx.lineTo(-3, 0); ctx.lineTo(-8, 11); ctx.closePath(); ctx.fill();
+    ctx.restore(); ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+    ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#e8ecf5';
+    ctx.fillText(`${dist}m`, ax - Math.cos(ang) * 24, ay - Math.sin(ang) * 18);
+  }
+}
+
+function renderBattle() {
+  const p = B.player;
+  ctx.save();
+  if (shake > 0) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+
+  renderBackdrop();
+  renderField();
+
+  // 바닥 그림자
+  ctx.fillStyle = 'rgba(0,0,0,.35)';
+  const shadow = (x, y, r) => { ctx.beginPath(); ctx.ellipse(toSX(x), toSY(y), r, r * TILT * 0.5, 0, 0, Math.PI * 2); ctx.fill(); };
+  for (const e of B.enemies) if (e.alpha >= 0.5) shadow(e.x, e.y, e.r);
+  for (const it of B.pickups) shadow(it.x, it.y, 8);
+  shadow(p.x, p.y, p.r);
+
+  // 깊이 정렬 (아래쪽 = 앞쪽에 있는 것을 나중에 그림)
+  const list = [];
+  for (const b of B.obstacles) list.push([b.kind === 'box' ? b.y + b.h : b.y, () => drawObstacle(b)]);
+  for (const e of B.enemies) list.push([e.y, () => drawEnemy(e)]);
+  for (const it of B.pickups) list.push([it.y, () => drawPickup(it)]);
+  list.push([p.y, drawPlayer]);
+  list.sort((a, b) => a[0] - b[0]).forEach(d => d[1]());
+
+  // 총알 (공중 높이 14)
+  for (const b of B.eBullets) {
+    const sx = toSX(b.x), sy = toSY(b.y, 14);
+    if (!sprite('enemy_bullet', sx, sy, b.r * 2.6, b.r * 2.6)) { ctx.fillStyle = '#ff8fa3'; ctx.beginPath(); ctx.arc(sx, sy, b.r, 0, Math.PI * 2); ctx.fill(); }
+  }
+  for (const b of B.bullets) {
+    const sx = toSX(b.x), sy = toSY(b.y, 14), col = b.color || B.color;
+    ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = b.skill ? 22 : 10;
+    if (b.skill || !sprite('bullet', sx, sy, b.r * 3, b.r * 3, screenAngle(Math.atan2(b.vy, b.vx)))) { ctx.beginPath(); ctx.arc(sx, sy, b.r, 0, Math.PI * 2); ctx.fill(); }
+  }
+  ctx.shadowBlur = 0;
+  // 폭발 고리
+  for (const r of B.rings) {
+    const k = r.t / r.life;
+    ctx.globalAlpha = 1 - k; ctx.strokeStyle = r.color; ctx.lineWidth = 6 * (1 - k) + 1;
+    ctx.beginPath(); ctx.ellipse(toSX(r.x), toSY(r.y), r.r * (0.3 + 0.7 * k), r.r * (0.3 + 0.7 * k) * TILT, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  for (const q of B.parts) {
+    ctx.globalAlpha = 1 - q.t / q.life; ctx.fillStyle = q.color;
+    ctx.fillRect(toSX(q.x) - q.size / 2, toSY(q.y, 12) - q.size / 2, q.size, q.size);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  for (const t of B.texts) {
+    const k = t.t / t.life, pop = 1 + Math.max(0, 0.3 - t.t) * 1.5;
+    ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
+    ctx.font = `bold ${t.size * pop}px system-ui, "Malgun Gothic", sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = t.color; ctx.shadowColor = t.color; ctx.shadowBlur = 20;
+    ctx.fillText(t.text, W / 2, H * 0.3);
+  }
+  ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+
+  // HUD: 체력 게이지
+  drawHpBar(18, 16, Math.min(240, W * 0.4), 20, G.hp, p.maxHp);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.font = '12px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = '#8390ab';
+  ctx.fillText(regenText(), 20, 40);
+  ctx.font = 'bold 16px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = '#e8ecf5';
+  ctx.fillText(`STAGE ${B.stage} · WAVE ${Math.min(B.wave + 1, B.waves)}/${B.waves}`, 18, 60);
+  ctx.font = '14px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = B.color;
+  ctx.fillText(`${B.weapon.name} · 공격력 x${B.atk.toFixed(2)} · 남은 적 ${B.enemies.length + B.queue.length}`, 18, 82);
+
+  // HUD: 회복약 슬롯 (키 또는 클릭으로 사용)
+  hudSlots = [];
+  Object.entries(ITEMS).forEach(([type, it], i) => {
+    const x = 18 + i * 92, y = H - 62, w = 84, h = 46, n = G.items[type];
+    hudSlots.push({ x, y, w, h, type });
+    ctx.fillStyle = n ? '#1e1424e6' : '#121620cc'; ctx.strokeStyle = n ? it.color : '#2a3040'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, 10); ctx.fill(); ctx.stroke();
+    ctx.globalAlpha = n ? 1 : 0.35;
+    drawHealIcon(x + 22, y + h / 2, type === 'large' ? 11 : 9, type);
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold 16px system-ui, sans-serif'; ctx.fillStyle = n ? '#fff' : '#5d6883';
+    ctx.fillText(`x${n}`, x + 40, y + h / 2 - 7);
+    ctx.font = 'bold 11px system-ui, sans-serif'; ctx.fillStyle = '#8390ab';
+    ctx.fillText(`[${it.key}] +${it.heal}`, x + 40, y + h / 2 + 10);
+  });
+
+  // HUD: 특수스킬 게이지 (화면 아래 가운데) + 사용 아이콘
+  {
+    const sk = SKILLS[B.weapon.skill], full = B.skill >= 1, pulse = 0.5 + 0.5 * Math.sin(perfNow / 140);
+    const bw = Math.max(140, Math.min(340, W - 540)), bh = 14;
+    let bx = W / 2 - bw / 2 - 30, by = H - 38;
+    if (bx < 215) { bx = Math.max(16, W / 2 - bw / 2 - 30); by = H - 104; } // 좁은 화면: 회복약 슬롯 위로
+    const ix = bx + bw + 38, iy = by + bh / 2, ir = 24;
+    hudSkill = { x: ix, y: iy, r: ir };
+    ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.font = 'bold 13px system-ui, "Malgun Gothic", sans-serif';
+    ctx.fillStyle = sk.color; ctx.fillText(`${sk.icon} ${sk.name}`, bx, by - 5);
+    ctx.font = '11px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = '#8390ab'; ctx.textAlign = 'right';
+    ctx.fillText(full ? '준비 완료!  클릭 / R' : `${Math.floor(B.skill * 100)}%`, bx + bw, by - 5);
+    ctx.fillStyle = '#0b0e17cc'; ctx.strokeStyle = full ? sk.color : '#2a3450'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 7); ctx.fill(); ctx.stroke();
+    if (B.skill > 0) {
+      ctx.fillStyle = sk.color; ctx.globalAlpha = full ? 0.7 + 0.3 * pulse : 0.85;
+      ctx.beginPath(); ctx.roundRect(bx + 2, by + 2, (bw - 4) * B.skill, bh - 4, 5); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    // 아이콘 버튼
+    ctx.fillStyle = full ? '#1b2540' : '#121620cc'; ctx.strokeStyle = full ? sk.color : '#2a3040'; ctx.lineWidth = full ? 3 : 2;
+    if (full) { ctx.shadowColor = sk.color; ctx.shadowBlur = 12 + 12 * pulse; }
+    ctx.beginPath(); ctx.arc(ix, iy, ir, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
+    if (!full) { // 차오르는 정도를 원형으로
+      ctx.strokeStyle = sk.color + '99'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(ix, iy, ir - 4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * B.skill); ctx.stroke();
+    }
+    ctx.globalAlpha = full ? 1 : 0.4; ctx.fillStyle = sk.color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold 22px system-ui, "Segoe UI Symbol", sans-serif'; ctx.fillText(sk.icon, ix, iy + 1);
+    ctx.globalAlpha = 1;
+  }
+
+  drawMinimap();
+  drawEnemyArrows();
+
+  if (B.flashT > 0) { ctx.globalAlpha = B.flashT / 0.35 * 0.8; ctx.fillStyle = '#fffbe0'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+
+  const boss = B.enemies.find(e => e.type === 'boss');
+  if (boss) {
+    const bw = Math.min(420, W - 420);
+    if (bw > 80) {
+      ctx.fillStyle = '#000a'; ctx.fillRect(W / 2 - bw / 2, 20, bw, 10);
+      ctx.fillStyle = '#ff3b6b'; ctx.fillRect(W / 2 - bw / 2, 20, bw * boss.hp / boss.maxHp, 10);
+    }
+  }
+  if (B.paused && !B.menu) {
+    ctx.fillStyle = '#05070cb0'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#e8ecf5'; ctx.font = 'bold 40px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('PAUSED', W / 2, H / 2);
+    ctx.font = '15px system-ui, "Malgun Gothic", sans-serif'; ctx.fillText('P 로 계속 · Esc 메뉴', W / 2, H / 2 + 36);
+  }
+}
+
+function endBattle(win) {
+  mode = 'result';
+  let reward;
+  if (win) {
+    reward = 10 + B.stage * 3 + (isBossStage(B.stage) ? 12 : 0);
+    G.stage++;
+  } else {
+    reward = 5;
+  }
+  G.drops += reward;
+  save();
+  showOverlay(
+    win ? 'VICTORY' : 'DEFEAT',
+    win ? `STAGE ${B.stage} 클리어!<br>보상: 코어 <b>+${reward}</b>`
+        : `STAGE ${B.stage} 실패 (WAVE ${B.wave + 1})<br>위로 보상: 코어 <b>+${reward}</b><br><span style="opacity:.7">체력이 바닥났습니다. 회복약을 쓰거나 자연 회복(1분에 ½)을 기다린 뒤,<br>합성실에서 더 강해져서 다시 도전하세요</span>`,
+    '메인으로', () => setScreen('hub'),
+    win ? '#5ef0c0' : '#ff5e7a'
+  );
+}
+
+// ===================================================================
+//  FLOW
+// ===================================================================
+let shake = 0, perfNow = 0, ovAction = null;
+
+let ovAction2 = null;
+function showOverlay(title, body, btn, action, color = '#8ab4ff', btn2 = '', action2 = null) {
+  $('ovTitle').textContent = title; $('ovTitle').style.color = color;
+  $('ovBody').innerHTML = body; $('ovBtn').textContent = btn; ovAction = action;
+  $('ovBtn2').textContent = btn2; ovAction2 = action2; $('ovBtn2').classList.toggle('hidden', !btn2);
+  $('overlay').classList.remove('hidden');
+}
+$('ovBtn').addEventListener('click', () => { $('overlay').classList.add('hidden'); ovAction && ovAction(); });
+$('ovBtn2').addEventListener('click', () => { $('overlay').classList.add('hidden'); ovAction2 && ovAction2(); });
+
+// 화면 전환: hub(메인) | merge(합성실) | battle(전투)
+function setScreen(next) {
+  mode = next;
+  const showNav = next === 'hub' || next === 'merge';
+  $('nav').classList.toggle('hidden', !showNav);
+  $('resetBtn').classList.toggle('hidden', next !== 'hub');
+  $('healToggle').classList.toggle('hidden', next !== 'hub');
+  if (next !== 'hub') { $('healMenu').classList.add('hidden'); $('healToggle').classList.remove('open'); }
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.go === next));
+  if (next === 'merge') dropCd = 0.3;
+}
+
+document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.go === 'battle') startBattle(); else setScreen(b.dataset.go);
+}));
+// 메인 화면 회복 아이템 메뉴
+let healUiKey = '';
+function updateHealUI() {
+  const max = maxHp();
+  const key = [G.items.small, G.items.large, G.hp, max, G.gold].join();
+  if (key === healUiKey) return;
+  healUiKey = key;
+  $('healCount').textContent = `${G.items.small + G.items.large} · ${GOLD_ICON} ${G.gold}`;
+  $('healMenu').innerHTML = `<div class="hm-gold">${GOLD_ICON} 보유 골드 <b>${G.gold.toLocaleString()}</b>
+      <span>합성실에서 코어를 우클릭하면 팔 수 있어요</span></div>` +
+    Object.entries(ITEMS).map(([type, it]) => `
+    <div class="hm-row">
+      <span class="hm-icon">${it.icon}</span>
+      <div class="hm-info"><b>${it.name}</b> x${G.items[type]}<br>체력 +${it.heal}</div>
+      <button class="buy" data-buy="${type}" ${G.gold < it.price ? 'disabled' : ''}>구매 ${GOLD_ICON}${it.price}</button>
+      <button data-use="${type}" ${!G.items[type] || G.hp >= max ? 'disabled' : ''}>사용</button>
+    </div>`).join('');
+}
+$('healToggle').addEventListener('click', () => {
+  const open = $('healMenu').classList.toggle('hidden') === false;
+  $('healToggle').classList.toggle('open', open);
+  healUiKey = '';
+});
+$('healMenu').addEventListener('click', e => {
+  const ds = e.target.dataset || {};
+  if (ds.use) { useItem(ds.use); healUiKey = ''; }
+  if (ds.buy) { buyItem(ds.buy); healUiKey = ''; }
+});
+
+$('resetBtn').addEventListener('click', () => {
+  if (!confirm('진행 상황을 모두 지우고 처음부터 시작할까요?')) return;
+  G = newProgress(); jarFx = []; jarTexts = []; save();
+});
+
+function init() {
+  const saved = load();
+  G = saved || newProgress();
+  showOverlay('CORE FORGE',
+    `<b>합성실</b> 클릭으로 코어를 떨어뜨리고, 같은 단계끼리 부딪혀 합성하세요<br>
+     가장 높은 코어가 <b>무기</b>, 전체 코어 가치가 <b>전투력</b>이 됩니다<br>
+     빨간 선 위에 오래 머문 코어는 소실되니 주의!<br>
+     필요 없는 코어는 <b>우클릭으로 팔아 💰골드</b>로 · 메인화면 상점에서 회복약 구매<br>
+     체력은 전투가 끝나도 유지 · 1분에 ½ 자동 회복 · 회복약은 전투 드롭 / 5단계+ 합성 보상<br>
+     준비되면 <b>전투 도전</b> · WASD 이동 · 클릭 사격, 꾹 누르면 연사<br>
+     공격하면 <b>특수스킬</b> 게이지가 차오름 · 가득 차면 아이콘 클릭 / R · Esc 메뉴<br>
+     승리하면 다음 스테이지와 코어 보상 · 5스테이지마다 보스`,
+    saved ? `이어하기 (STAGE ${saved.stage})` : '시작하기', () => setScreen('hub'));
+}
+
+let last = performance.now();
+function loop(now) {
+  perfNow = now;
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = 1; ctx.filter = 'none'; ctx.shadowBlur = 0;
+  ctx.fillStyle = '#0b0e17'; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#141a29'; ctx.lineWidth = 1; ctx.beginPath();
+  for (let x = 0; x < W; x += 40) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+  for (let y = 0; y < H; y += 40) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+  ctx.stroke();
+
+  requestAnimationFrame(loop); // 먼저 예약: 한 프레임에서 오류가 나도 게임이 멈추지 않도록
+  if (W < 50 || H < 50) return; // 창이 최소화되었거나 숨겨진 상태
+  try {
+    if (mode === 'hub') { updateHub(dt); renderHub(); }
+    else if (mode === 'merge') { updateMerge(dt); renderMerge(); }
+    else if (mode === 'title') { renderHub(); }
+    else if (mode === 'battle') { if (!B.paused) updateBattle(dt); if (B) renderBattle(); }
+    else if (mode === 'result') { renderBattle(); }
+    if (mode !== 'title') { regenTick(); updateHealUI(); }
+    drawToasts(dt);
+  } catch (err) { console.error(err); }
+}
+
+init();
+requestAnimationFrame(loop);
+
+// 개발용: 콘솔에서 상태 확인
+Object.defineProperty(window, '__game', { get: () => ({ mode, G, B }) });
+</script>
+</body>
+</html>
