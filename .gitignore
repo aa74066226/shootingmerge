@@ -1,0 +1,20 @@
+# Unity / Visual Studio가 자동으로 만드는 파일 (커밋하지 않음)
+*.csproj
+*.sln
+*.slnx
+*.vsconfig
+.vs/
+.vscode/
+Library/
+Temp/
+Obj/
+obj/
+Build/
+Builds/
+Logs/
+UserSettings/
+
+# OS
+Thumbs.db
+.DS_Store
+desktop.ini
