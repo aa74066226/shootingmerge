@@ -51,6 +51,23 @@
   .hm-gold b { font-size: 16px; }
   .hm-gold span { display: block; font-size: 11px; color: #8390ab; margin-top: 3px; }
 
+  /* 상점 화면 (보급품 / 면역 기억) */
+  #shop { position: fixed; top: 16px; bottom: 92px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100vw - 32px));
+    display: flex; flex-direction: column; background: #121827f7; border: 1px solid #2a3450; border-radius: 14px; box-shadow: 0 10px 30px #0008; }
+  .sh-head { display: flex; gap: 18px; align-items: baseline; padding: 14px 16px 10px; font-weight: 700; font-size: 15px; }
+  .sh-head .atp { color: #ffe066; } .sh-head .mem { color: #c9a8ff; }
+  .sh-head small { margin-left: auto; font-size: 11px; font-weight: 400; color: #5d6883; }
+  .sh-tabs { display: flex; gap: 8px; padding: 0 16px 10px; border-bottom: 1px solid #1e2638; }
+  .sh-tabs button { flex: 1; font: inherit; font-size: 14px; font-weight: 700; padding: 9px 0; border-radius: 10px; cursor: pointer;
+    border: 1px solid #2a3450; background: #151c2e; color: #8390ab; }
+  .sh-tabs button.on { color: #e8ecf5; border-color: #8ab4ff; background: #1b2540; }
+  .sh-body { flex: 1; overflow-y: auto; padding: 2px 16px 12px; }
+  .sh-note { font-size: 12px; color: #8390ab; line-height: 1.5; padding: 10px 0 6px; }
+  .hm-row button.mem { background: #7d5cff; color: #fff; }
+  .hm-row button.mem:disabled { background: #2a3040; color: #5d6883; }
+  .hm-lv { font-size: 11px; color: #c9a8ff; }
+  .fam-tag { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 8px; white-space: nowrap; }
+
   #overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
     justify-content: center; background: rgba(5, 7, 12, .8); text-align: center; padding: 16px; }
   #overlay h1 { margin: 0 0 8px; font-size: 46px; letter-spacing: 3px; color: #8ab4ff; text-shadow: 0 0 18px #3d6bff; }
@@ -67,11 +84,17 @@
 <div id="nav" class="hidden">
   <button data-go="hub">🏠 메인</button>
   <button data-go="merge">⚗ 합성실</button>
+  <button data-go="shop">🧬 상점</button>
   <button data-go="battle" class="fight">⚔ 전투 도전</button>
 </div>
 <button id="resetBtn" class="hidden">처음부터 다시</button>
-<button id="healToggle" class="hidden">🛒 상점 · 회복약 / 스킨 <span id="healCount">0</span></button>
+<button id="healToggle" class="hidden">💊 리포좀 <span id="healCount">0</span></button>
 <div id="healMenu" class="hidden"></div>
+<div id="shop" class="hidden">
+  <div class="sh-head"><span class="atp" id="shAtp"></span><span class="mem" id="shMem"></span><small>Esc 닫기</small></div>
+  <div class="sh-tabs"><button data-tab="supply">⚡ 보급품</button><button data-tab="memory">🧬 면역 기억</button></div>
+  <div class="sh-body" id="shBody"></div>
+</div>
 
 <div id="overlay">
   <h1 id="ovTitle">CORE FORGE</h1>
@@ -88,66 +111,160 @@
 // ===================================================================
 const MAX_TIER = 9;
 
-// 합성실 코어 (r = 물리 반지름, 합성실 좌표 기준)
+// 합성실(골수) 과립 — 호중구 안에서 무기를 담는 주머니. r = 물리 반지름, 합성실 좌표 기준
 const ORBS = [null,
-  { name: '파편',     r: 15, color: '#8ab4ff' },
-  { name: '조각',     r: 20, color: '#5ef0c0' },
-  { name: '결정',     r: 26, color: '#ffe066' },
-  { name: '원석',     r: 33, color: '#ff9f43' },
-  { name: '보석',     r: 41, color: '#ff5e7a' },
-  { name: '수정핵',   r: 50, color: '#c77dff' },
-  { name: '성핵',     r: 60, color: '#4dd2ff' },
-  { name: '항성핵',   r: 71, color: '#ffc2e8' },
-  { name: '초신성핵', r: 83, color: '#ffffff' },
+  { name: '미세소포',   r: 15, color: '#8ab4ff' },
+  { name: '분비소포',   r: 20, color: '#5ef0c0' },
+  { name: '젤라틴 과립', r: 26, color: '#ffe066' },
+  { name: '특이 과립',  r: 33, color: '#ff9f43' },
+  { name: '아주르 과립', r: 41, color: '#ff5e7a' },
+  { name: '리소좀',     r: 50, color: '#c77dff' },
+  { name: '식포',       r: 60, color: '#4dd2ff' },
+  { name: '식용해소체', r: 71, color: '#ffc2e8' },
+  { name: '분엽핵',     r: 83, color: '#ffffff' },
 ];
 
-// 무기 = 합성실에서 가장 높은 코어 단계
+// 무기 = 합성실에서 가장 높은 과립 단계 (면역 물질)
 // skill = 특수스킬 (SKILLS 참고). 공격으로 게이지를 채우면 사용 가능
 const WEAPONS = [null,
-  { name: '단발',         rate: 0.34, dmg: 1.0, shots: 1,  spread: 0,    parallel: 0,  pierce: 0, speed: 620, size: 4,   skill: 'pierce' },
-  { name: '속사',         rate: 0.20, dmg: 1.0, shots: 1,  spread: 0,    parallel: 0,  pierce: 0, speed: 680, size: 4,   skill: 'bleed' },
-  { name: '2연장',        rate: 0.20, dmg: 1.2, shots: 2,  spread: 0,    parallel: 14, pierce: 0, speed: 700, size: 4.5, skill: 'flash' },
-  { name: '산탄',         rate: 0.22, dmg: 1.3, shots: 3,  spread: 0.36, parallel: 0,  pierce: 0, speed: 700, size: 5,   skill: 'blast' },
-  { name: '관통 산탄',    rate: 0.20, dmg: 1.5, shots: 3,  spread: 0.36, parallel: 0,  pierce: 2, speed: 760, size: 5.5, skill: 'pierce' },
-  { name: '폭풍',         rate: 0.15, dmg: 1.7, shots: 5,  spread: 0.62, parallel: 0,  pierce: 2, speed: 780, size: 6,   skill: 'bleed' },
-  { name: '오버드라이브', rate: 0.10, dmg: 2.0, shots: 7,  spread: 0.95, parallel: 0,  pierce: 3, speed: 820, size: 6.5, skill: 'flash' },
-  { name: '성운포',       rate: 0.09, dmg: 2.3, shots: 9,  spread: 1.2,  parallel: 0,  pierce: 4, speed: 860, size: 7,   skill: 'blast' },
-  { name: '초신성',       rate: 0.07, dmg: 2.7, shots: 11, spread: 1.5,  parallel: 0,  pierce: 6, speed: 900, size: 7.5, skill: 'nova' },
+  { name: '리소자임',       rate: 0.34, dmg: 1.0, shots: 1,  spread: 0,    parallel: 0,  pierce: 0, speed: 620, size: 4,   skill: 'pierce' },
+  { name: '디펜신',         rate: 0.20, dmg: 1.0, shots: 1,  spread: 0,    parallel: 0,  pierce: 0, speed: 680, size: 4,   skill: 'bleed' },
+  { name: '항체',           rate: 0.20, dmg: 1.2, shots: 2,  spread: 0,    parallel: 14, pierce: 0, speed: 700, size: 4.5, skill: 'flash' },
+  { name: '활성산소',       rate: 0.22, dmg: 1.3, shots: 3,  spread: 0.36, parallel: 0,  pierce: 0, speed: 700, size: 5,   skill: 'blast' },
+  { name: '퍼포린',         rate: 0.20, dmg: 1.5, shots: 3,  spread: 0.36, parallel: 0,  pierce: 2, speed: 760, size: 5.5, skill: 'pierce' },
+  { name: '그랜자임',       rate: 0.15, dmg: 1.7, shots: 5,  spread: 0.62, parallel: 0,  pierce: 2, speed: 780, size: 6,   skill: 'bleed' },
+  { name: '보체 연쇄',      rate: 0.10, dmg: 2.0, shots: 7,  spread: 0.95, parallel: 0,  pierce: 3, speed: 820, size: 6.5, skill: 'flash' },
+  { name: '사이토카인 폭풍', rate: 0.09, dmg: 2.3, shots: 9,  spread: 1.2,  parallel: 0,  pierce: 4, speed: 860, size: 7,   skill: 'blast' },
+  { name: 'NET 방출',       rate: 0.07, dmg: 2.7, shots: 11, spread: 1.5,  parallel: 0,  pierce: 6, speed: 900, size: 7.5, skill: 'nova' },
 ];
 
 // 특수스킬. 피해량은 (무기 피해 × 공격력) 기준 배수
 const SKILLS = {
-  pierce: { name: '관통탄', icon: '➤', color: '#7dffef', desc: '벽과 적을 모두 꿰뚫는 거대한 탄' },
-  bleed:  { name: '출혈탄', icon: '♦', color: '#ff3355', desc: '맞은 적이 4초 동안 계속 피를 흘림' },
-  flash:  { name: '섬광탄', icon: '✦', color: '#fff6a8', desc: '터진 곳 주변 적 3초 기절 · 숨은 적 드러냄' },
-  blast:  { name: '폭발탄', icon: '✹', color: '#ff9f43', desc: '조준한 곳에서 넓게 폭발' },
-  nova:   { name: '노바',   icon: '✺', color: '#ffffff', desc: '사방으로 관통탄을 뿜어냄' },
+  pierce: { name: '퍼포린 창',   icon: '➤', color: '#7dffef', desc: '벽과 적을 모두 꿰뚫는 거대한 창' },
+  bleed:  { name: '보체 구멍',   icon: '♦', color: '#ff3355', desc: '구멍 난 적이 4초 동안 계속 피해를 입음' },
+  flash:  { name: '옵소닌 표지', icon: '✦', color: '#fff6a8', desc: '터진 곳 주변 적 3초 기절 · 숨은 적과 가짜를 드러냄' },
+  blast:  { name: '산화 폭발',   icon: '✹', color: '#ff9f43', desc: '조준한 곳에서 활성산소가 넓게 폭발' },
+  nova:   { name: '그물 폭발',   icon: '✺', color: '#ffffff', desc: '핵을 터뜨려 사방으로 DNA 그물을 뿜어냄' },
 };
 const SKILL_GAIN = 0.08;      // 일반 공격으로 적 1마리 분량(최대 체력)의 피해를 줄 때 차는 게이지 (0.08 ≈ 12~13마리)
 const SKILL_GAIN_BOSS = 0.8;  // 보스는 체력이 커서 따로
 
 // 적. minStage = 등장 시작 스테이지, weight = 등장 비중 (숫자 또는 스테이지별 함수)
 // 낮은 스테이지는 돌진형 위주, 스테이지가 오를수록 매복·엄폐·기만형 비중이 커짐
+// family = 병원균 계열. 그 계열 보스를 물리치면 '항원 기억' → 이후 그 계열 적이 50% 확률로 ATP를 떨굼
 const ENEMIES = {
-  grunt:     { name: '돌격병', r: 14, hp: 2,   speed: 68,  color: '#ff5d6c', minStage: 1, weight: s => Math.max(3, 11 - s * 0.7) },
-  bomber:    { name: '자폭병', r: 14, hp: 1.6, speed: 80,  color: '#ff7a2e', minStage: 2, weight: s => Math.min(3, 0.8 + (s - 2) * 0.5), start: 'charge', blast: 95, fuse: 0.75 },
-  runner:    { name: '질주병', r: 10, hp: 1.5, speed: 135, color: '#ffb84d', minStage: 2, weight: 3 },
-  ambusher:  { name: '매복병', r: 13, hp: 2.5, speed: 75,  color: '#7dff8a', minStage: 2, weight: s => Math.min(4, (s - 1) * 0.9), spawn: 'ambush', start: 'lurk' },
-  shooter:   { name: '사수',   r: 15, hp: 3,   speed: 58,  color: '#4de8ff', minStage: 3, weight: 2, range: 260, fire: 3.0, bulletSpeed: 190 },
-  sniper:    { name: '엄폐병', r: 14, hp: 3,   speed: 70,  color: '#ffe066', minStage: 3, weight: s => Math.min(4, (s - 2) * 0.8), range: 560, bulletSpeed: 270, start: 'move' },
-  tank:      { name: '중장병', r: 26, hp: 12,  speed: 40,  color: '#b06cff', minStage: 4, weight: 1.2 },
-  trickster: { name: '기만자', r: 13, hp: 3.5, speed: 85,  color: '#e08cff', minStage: 5, weight: s => Math.min(3.5, (s - 4) * 0.7), start: 'approach' },
-  decoy:     { name: '분신',   r: 13, hp: 1,   speed: 85,  color: '#e08cff', minStage: 99, weight: 0 }, // 기만자가 만드는 가짜 (한 대 맞으면 사라짐, 피해 없음)
-  boss:      { name: '보스',   r: 50, hp: 150, speed: 34,  color: '#ff3b6b', minStage: 99, weight: 0, bulletSpeed: 165 }, // 공격은 BOSS_PATTERNS
+  grunt:     { name: '구균',         family: 'staph',  r: 14, hp: 2,   speed: 68,  color: '#ff5d6c', minStage: 1, weight: s => Math.max(3, 11 - s * 0.7) },
+  bomber:    { name: '독소균',       family: 'staph',  r: 14, hp: 1.6, speed: 80,  color: '#ff7a2e', minStage: 2, weight: s => Math.min(3, 0.8 + (s - 2) * 0.5), start: 'charge', blast: 95, fuse: 0.75 },
+  runner:    { name: '편모균',       family: 'super',  r: 10, hp: 1.5, speed: 135, color: '#ffb84d', minStage: 2, weight: 3 },
+  ambusher:  { name: '잠복 바이러스', family: 'virus',  r: 13, hp: 2.5, speed: 75,  color: '#7dff8a', minStage: 2, weight: s => Math.min(4, (s - 1) * 0.9), spawn: 'ambush', start: 'lurk' },
+  shooter:   { name: '외독소균',     family: 'pseudo', r: 15, hp: 3,   speed: 58,  color: '#4de8ff', minStage: 3, weight: 2, range: 260, fire: 3.0, bulletSpeed: 190 },
+  sniper:    { name: '필름균',       family: 'pseudo', r: 14, hp: 3,   speed: 70,  color: '#ffe066', minStage: 3, weight: s => Math.min(4, (s - 2) * 0.8), range: 560, bulletSpeed: 270, start: 'move' },
+  tank:      { name: '내성균',       family: 'super',  r: 26, hp: 12,  speed: 40,  color: '#b06cff', minStage: 4, weight: 1.2 },
+  trickster: { name: '위장 바이러스', family: 'virus',  r: 13, hp: 3.5, speed: 85,  color: '#e08cff', minStage: 5, weight: s => Math.min(3.5, (s - 4) * 0.7), start: 'approach' },
+  decoy:     { name: '위장 입자', r: 13, hp: 1,   speed: 85,  color: '#e08cff', minStage: 99, weight: 0 }, // 위장 바이러스·보스가 만드는 가짜 (한 대 맞으면 사라짐, 피해 없음)
+  boss:      { name: '보스',     r: 50, hp: 150, speed: 34,  color: '#ff3b6b', minStage: 99, weight: 0, bulletSpeed: 165 }, // 종류는 BOSSES, 공격은 BOSS_PATTERNS
+  // 보스가 만드는 고정 구조물 (움직이지 않음, 체력은 보스 체력 기준으로 따로 정함)
+  vessel:    { name: '영양 혈관',   r: 24, hp: 1, speed: 0, color: '#d1344a', minStage: 99, weight: 0, static: true, harmless: true },
+  colony:    { name: '곰팡이 포자낭', r: 16, hp: 1, speed: 0, color: '#9bd45a', minStage: 99, weight: 0, static: true, fire: 2.6, range: 620, bulletSpeed: 150, bulletColor: '#c6f58a' },
 };
+const FAMILIES = {
+  staph:  { name: '포도알균 계열',     color: '#ffb347' },
+  pseudo: { name: '녹농균 계열',       color: '#5fd08a' },
+  virus:  { name: '바이러스 계열',     color: '#e08cff' },
+  super:  { name: '슈퍼박테리아 계열', color: '#ff4f4f' },
+};
+const familyMembers = f => Object.values(ENEMIES).filter(d => d.family === f).map(d => d.name);
+
+// ---------- 지역 & 주기 ----------
+// 5스테이지 = 한 지역(마지막이 보스), 25스테이지 = 한 주기. 주기가 끝나면 피부 상처부터 다시(재감염)
+const CYCLE_LEN = 25, REGION_LEN = 5;
+const REGIONS = [
+  { key: 'skin',   name: '피부 상처', sky: ['#14070b', '#3a1520'], floor: '#3b2228', grid: '#4a2c33', edge: '#8a5560', side: ['#4a2a30', '#160a0d'],
+    top: '#c98a7a', front: '#7a4440', line: '#e8b0a0', blob: '#5a2a34', blobIn: '#7a3a44', speck: '#ffb0a0', glow: '#7a2a3a' },
+  { key: 'lung',   name: '폐',       sky: ['#100a16', '#2c1832'], floor: '#3a2438', grid: '#4a2e46', edge: '#9a6a90', side: ['#3e2440', '#140a16'],
+    top: '#e2a6cc', front: '#8a5480', line: '#f4c8e4', blob: '#4a2a4c', blobIn: '#6a3a6a', speck: '#ffd0f0', glow: '#6a2a6a' },
+  { key: 'vessel', name: '혈관',     sky: ['#160204', '#420a14'], floor: '#4a0f18', grid: '#5e1622', edge: '#b03040', side: ['#5a121c', '#1a0306'],
+    top: '#e04a5a', front: '#8a1a2a', line: '#ff8a96', blob: '#6a0f1c', blobIn: '#a01e30', speck: '#ff7080', glow: '#8a0a1a' },
+  { key: 'gut',    name: '장',       sky: ['#120c04', '#33220d'], floor: '#3d2a14', grid: '#4f381c', edge: '#a07a40', side: ['#4a3216', '#150e04'],
+    top: '#d2aa68', front: '#7a5a2a', line: '#f0d08a', blob: '#4a3418', blobIn: '#6a4c22', speck: '#ffe0a0', glow: '#6a4a10' },
+  { key: 'marrow', name: '골수',     sky: ['#0c0816', '#22143a'], floor: '#2a1d40', grid: '#36264f', edge: '#7a60b0', side: ['#30204a', '#0c0816'],
+    top: '#b48cff', front: '#5a3a90', line: '#d8c0ff', blob: '#2e1e4c', blobIn: '#4a3070', speck: '#d0c0ff', glow: '#4a2a8a' },
+];
+const cycleOf = s => Math.floor((s - 1) / CYCLE_LEN) + 1;
+const regionIdx = s => Math.floor(((s - 1) % CYCLE_LEN) / REGION_LEN);
+const regionOf = s => REGIONS[regionIdx(s)];
+const regionStep = s => ((s - 1) % REGION_LEN) + 1;
+const stageLabel = s => `${cycleOf(s)}주기 · ${regionOf(s).name} ${regionStep(s)}/${REGION_LEN}`;
+
+// ---------- 보스 종류 ----------
+// patterns = 쓰는 공격(BOSS_PATTERNS), summon = 부하 소환 때 부르는 적, gimmick = 고유 기믹, family = 처치 시 기억하는 계열
+const BOSSES = {
+  staph:    { name: '포도알균 군체',     color: '#ffb347', r: 54, hpMul: 1,    family: 'staph',  gimmick: 'shed',
+              patterns: ['radial', 'fan', 'charge', 'summon'], summon: ['grunt', 'bomber'], hint: '맞을수록 알갱이가 떨어져 나와 달려듭니다 · 산화 폭발로 한꺼번에!' },
+  pseudo:   { name: '녹농균 바이오필름', color: '#5fd08a', r: 54, hpMul: 1.1,  family: 'pseudo', gimmick: 'film',
+              patterns: ['radial', 'spiral', 'rain', 'summon'], summon: ['sniper', 'shooter'], hint: '보호막을 두르면 일반탄이 막힙니다 · 관통 공격으로 뚫으세요' },
+  virus:    { name: '변이 바이러스 군주', color: '#e08cff', r: 50, hpMul: 1,    family: 'virus',  gimmick: 'clone',
+              patterns: ['fan', 'spiral', 'ring', 'charge'], summon: ['trickster', 'ambusher'], hint: '분신과 섞여 자리를 바꿉니다 · 옵소닌 표지로 진짜를 찾으세요' },
+  super:    { name: '슈퍼박테리아',      color: '#ff4f4f', r: 56, hpMul: 1.15, family: 'super',  gimmick: 'resist',
+              patterns: ['radial', 'fan', 'charge', 'summon', 'spiral', 'rain', 'ring'], summon: ['tank', 'runner'], hint: '같은 공격을 계속 맞으면 내성이 생깁니다 · 스킬을 섞어 쓰세요' },
+  tumor:    { name: '종양',              color: '#c0587a', r: 62, hpMul: 1.3,  family: null,     gimmick: 'vessels',
+              patterns: ['radial', 'spiral', 'ring', 'rain'], summon: [], hint: '영양 혈관이 살아 있는 동안 재생합니다 · 혈관부터 끊으세요' },
+  fungus:   { name: '곰팡이 군락',       color: '#9bd45a', r: 56, hpMul: 1.1,  family: null,     gimmick: 'colony',
+              patterns: ['radial', 'fan', 'rain'], summon: [], hint: '주변에 포자낭을 심습니다 · 커지기 전에 부수세요' },
+  parasite: { name: '기생충',            color: '#d8c27a', r: 58, hpMul: 1.2,  family: null,     gimmick: 'burrow',
+              patterns: ['charge', 'fan', 'ring'], summon: [], hint: '세포 속으로 숨어 다가옵니다 · 옵소닌 표지로 끌어내세요' },
+};
+const CYCLE1_BOSSES = ['staph', 'pseudo', 'virus', 'super', 'tumor'];          // 1주기: 지역 순서대로
+const BOSS_POOL = ['staph', 'pseudo', 'virus', 'super', 'fungus', 'parasite']; // 2주기부터: 이 중 무작위 (주기 마지막은 항상 종양)
+function bossFor(stage) {
+  const slot = regionIdx(stage);
+  if (cycleOf(stage) === 1) return CYCLE1_BOSSES[slot];
+  if (slot === REGIONS.length - 1) return 'tumor';
+  const r = Math.abs(Math.sin(stage * 12.9898) * 43758.5453) % 1; // 같은 스테이지는 다시 도전해도 같은 보스
+  return BOSS_POOL[Math.floor(r * BOSS_POOL.length)];
+}
+
+// ---------- 변이 (2주기부터 주기마다 하나씩 쌓임, 모든 일반 적에게 적용) ----------
+const MUTATIONS = {
+  capsule: { name: '피막',     icon: '◍', color: '#9fd3ff', desc: '적이 처음 2번의 공격을 막아냄' },
+  split:   { name: '빠른 분열', icon: '⁂', color: '#ffb84d', desc: '처치하면 작은 적 2마리로 갈라짐' },
+  toxin:   { name: '독소',     icon: '☣', color: '#9bff6a', desc: '죽은 자리에 3초 동안 독 웅덩이가 남음' },
+  spore:   { name: '포자',     icon: '✲', color: '#c6f58a', desc: '가끔 느린 포자탄을 쏨' },
+  cloak:   { name: '은신',     icon: '◌', color: '#b0b8d0', desc: '주기적으로 흐려짐 · 옵소닌 표지로 드러남' },
+};
+const hasMut = k => !!(G && G.mutations && G.mutations.includes(k));
+
+// ---------- 면역 기억 ----------
+const ATP_DROP_CHANCE = 0.5;               // 기억한 계열의 적 처치 시 ATP 드롭 확률
+const atpDropAmount = cycle => cycle;      // 드롭 1번에 주는 ATP (주기가 오를수록 증가)
+const memoryReward = cycle => 1 + cycle;   // 보스 처치(스테이지 클리어) 시 기억 세포
+const DRIFT_CHANCE = 0.4;                  // 새 주기마다 기억한 계열이 '변종'(기억 회피, ATP 없음)이 될 확률
+const fibCost = n => { let a = 1, b = 2; for (let i = 0; i < n; i++) [a, b] = [b, a + b]; return a; }; // 1, 2, 3, 5, 8, 13…
+const UPGRADES = {
+  atk:    { name: '효소 농축',   icon: '⚔', max: 30, desc: '공격력 +10% (곱연산)',         cost: lv => fibCost(lv) },
+  hp:     { name: '세포막 강화', icon: '❤', max: 5,  desc: '최대 체력 +1',                cost: lv => fibCost(lv + 2) * 2 },
+  rate:   { name: '빠른 탈과립', icon: '»', max: 10, desc: '발사 간격 -5% (곱연산)',       cost: lv => fibCost(lv) },
+  skill:  { name: '신호 증폭',   icon: '✦', max: 10, desc: '특수스킬 게이지 충전 +10%',    cost: lv => fibCost(lv) },
+  marrow: { name: '골수 활성',   icon: '⚗', max: 10, desc: '한 단계 높은 과립이 나올 확률 +4%', cost: lv => fibCost(lv) },
+  regen:  { name: '자가 재생',   icon: '✚', max: 8,  desc: '자동 회복 간격 -8% (곱연산)',   cost: lv => fibCost(lv) },
+};
+const upg = k => (G && G.upg && G.upg[k]) || 0;
+const memAtk = () => 1.1 ** upg('atk');
+const memRate = () => 0.95 ** upg('rate');
+const memSkill = () => 1 + 0.1 * upg('skill');
 const AMBUSH_MAX_LURK = 6;   // 매복병이 숨어서 기다리는 최대 시간(초)
 const ENDGAME_LEFT = 3;      // 웨이브 끝에 남은 적이 이 수 이하면: 숨은 적이 모두 나와서 공격 + 화면 가장자리 화살표로 위치 표시
 const enemyWeight = (d, s) => typeof d.weight === 'function' ? d.weight(s) : d.weight;
 
 // 난이도 곡선 — 적이 세거나 약하면 여기 숫자를 조정
 const ENEMY_HP_SCALE = 3.0;    // 적 전체 체력 배율 (단단함)
-const ENEMY_HP_PER_STAGE = 1.5; // 스테이지가 오를 때마다 적 체력 배율
-const hpMult = stage => ENEMY_HP_SCALE * Math.pow(ENEMY_HP_PER_STAGE, stage - 1);
+// 스테이지가 오를 때마다 적 체력 배율: [이 스테이지까지, 배율]. 무기 단계가 오르는 구간은 가파르게, 무한 주기는 완만하게
+const HP_GROWTH = [[14, 1.5], [CYCLE_LEN, 1.12], [Infinity, 1.05]];
+function hpMult(stage) {
+  let m = ENEMY_HP_SCALE, s = 1;
+  for (const [until, k] of HP_GROWTH) while (s < stage && s < until) { m *= k; s++; }
+  return m;
+}
 const ENEMY_SPEED_SCALE = 2.3; // 적 전체 이동속도 배율
 const ENEMY_SPEED_PER_STAGE = 0.04;  // 스테이지가 오를 때마다 적 이동속도 +4%
 const ENEMY_SPEED_STAGE_MAX = 1.4;   // 스테이지로 빨라지는 한계 (최대 1.4배)
@@ -158,7 +275,7 @@ const enemySpeedMult = stage => Math.min(ENEMY_SPEED_STAGE_MAX, 1 + (stage - 1) 
 const PLAYER_SPEED_BASE = 250, PLAYER_SPEED_PER_LV = 14, PLAYER_SPEED_MAX = 400;
 const playerSpeed = (wt, skin) => Math.min(PLAYER_SPEED_MAX, (PLAYER_SPEED_BASE + (wt - 1) * PLAYER_SPEED_PER_LV) * (skin.speed ?? 1));
 
-// 보스 공격 패턴. minStage 이상 보스전에서 등장, 같은 패턴은 연속으로 나오지 않음. 체력 50% 이하면 '분노'로 더 빠르고 촘촘해짐
+// 보스 공격 패턴. 보스마다 쓰는 패턴은 BOSSES.patterns, 같은 패턴은 연속으로 나오지 않음. 체력 50% 이하면 '분노'로 더 빠르고 촘촘해짐
 // warn = 시전 예고 시간, count = 발사 횟수, every = 발사 간격(초)
 const BOSS_PATTERNS = {
   radial: { name: '방사탄',    icon: '✺', minStage: 1,  warn: 0.5, count: 3,  every: 0.45 },
@@ -170,7 +287,7 @@ const BOSS_PATTERNS = {
   ring:   { name: '틈새 고리',  icon: '◌', minStage: 15, warn: 0.5, count: 3,  every: 0.75 },
 };
 
-// 주인공 스킨 (상점에서 골드로 구매 → 장착). 비어 있는 값은 기본(1배, 0)
+// 주인공 스킨 (상점에서 ATP로 구매 → 장착). 비어 있는 값은 기본(1배, 0)
 // speed·atk·rate 는 배율(rate 는 발사 간격이라 클수록 느림), hp 는 최대 체력 가감
 const SKINS = {
   basic:   { name: '기본 슈트', price: 0,   color: '#e8ecf5', desc: '균형 잡힌 기본 장비' },
@@ -183,7 +300,7 @@ const SKINS = {
   leech:   { name: '흡혈귀',    price: 250, color: '#ff4d6d', desc: '공격력 +10%', atk: 1.1,
              ability: 'leech', abilityDesc: '적 처치 시 8% 확률로 체력 ½ 회복' },
   midas:   { name: '연금술사',  price: 300, color: '#e0b43a', desc: '최대 체력 -1', hp: -1,
-             ability: 'gold', abilityDesc: '적 처치마다 💰+1 (보스 +40) · 코어 판매가 +30%' },
+             ability: 'gold', abilityDesc: '적 처치마다 ⚡+1 (보스 +40) · 과립 분해 ATP +30%' },
 };
 const skinOf = () => SKINS[(G && G.skin) || 'basic'] || SKINS.basic;
 const waveSize = (stage, wave) => Math.min(Math.floor(7 + stage * 2.5 + wave * 2), 45);
@@ -193,14 +310,16 @@ const recommendLv = stage => Math.min(MAX_TIER, stage <= 5 ? stage + 1 : 6 + Mat
 const isBossStage = stage => stage % 5 === 0;
 const orbValue = tier => 3 ** (tier - 1); // 합성할수록 가치가 1.5배씩 오름
 
-// 체력 & 회복 아이템
-const REGEN_MS = 60000, REGEN_AMOUNT = 0.5;   // 1분마다 반 하트 자동 회복
+// 체력 & 회복 아이템 (리포좀 = 몸 밖에서 들어오는 약물 캡슐)
+const REGEN_MS = 60000, REGEN_AMOUNT = 0.5;   // 1분마다 반 하트 자동 회복 ('자가 재생' 강화로 빨라짐)
+const regenMs = () => REGEN_MS * 0.92 ** upg('regen');
 const ITEMS = {
-  small: { name: '회복약',    heal: 1, icon: '💊', color: '#ff8fb0', key: 'Q', price: 20 },
-  large: { name: '큰 회복약', heal: 3, icon: '💖', color: '#ff4f8b', key: 'E', price: 50 },
+  small: { name: '리포좀',        heal: 1, icon: '💊', color: '#ff8fb0', key: 'Q', price: 20 },
+  large: { name: '고농축 리포좀', heal: 3, icon: '💖', color: '#ff4f8b', key: 'E', price: 50 },
 };
-// 재화(골드): 합성실의 코어를 우클릭으로 팔아서 얻음. 코어 가치(1·3·9·27…) × 이 배율
-const GOLD_ICON = '💰', SELL_RATE = 1;
+// 재화(ATP = 세포의 에너지 화폐): 합성실의 과립을 우클릭으로 분해해서 얻음. 과립 가치(1·3·9·27…) × 이 배율
+// (저장 데이터 호환을 위해 변수 이름은 gold 그대로)
+const GOLD_ICON = '⚡', CUR = 'ATP', SELL_RATE = 1;
 const sellPrice = tier => Math.round(orbValue(tier) * SELL_RATE * (skinOf().ability === 'gold' ? 1.3 : 1));
 const BATTLE_DROP = { grunt: 0.025, bomber: 0.03, runner: 0.025, ambusher: 0.04, shooter: 0.04, sniper: 0.05, trickster: 0.06, tank: 0.12 }; // 전투 중 회복약 드롭 확률 (보스는 큰 회복약 확정)
 const mergeHealChance = tier => tier >= 7 ? 1 : tier === 6 ? 0.5 : tier === 5 ? 0.3 : 0; // 5단계+ 합성 보상
@@ -212,10 +331,15 @@ function calcStats(orbs) {
   for (const o of orbs) { if (o.heal) continue; power += orbValue(o.tier); maxT = Math.max(maxT, o.tier); }
   const wt = Math.max(1, maxT);
   const skinHp = G ? (skinOf().hp || 0) : 0; // 장착 스킨의 최대 체력 가감
-  return { power, wt, atk: 1 + Math.sqrt(power) / 3, hp: Math.max(1, 4 + Math.ceil(wt / 2) + skinHp) };
+  return { power, wt, atk: 1 + Math.sqrt(power) / 3, hp: Math.max(1, 4 + Math.ceil(wt / 2) + skinHp + upg('hp')) };
 }
 
-function rollTier() { const r = Math.random(); return r < 0.55 ? 1 : r < 0.88 ? 2 : 3; }
+function rollTier() {
+  const r = Math.random();
+  let t = r < 0.55 ? 1 : r < 0.88 ? 2 : 3;
+  if (Math.random() < 0.04 * upg('marrow')) t++; // 골수 활성
+  return t;
+}
 
 // ===================================================================
 //  ASSETS — 이미지 바꿔끼기
@@ -228,14 +352,20 @@ const ASSET_PATHS = {
   player: '', player_gun: '',
   player_gale: '', player_bulwark: '', player_hawk: '', player_leech: '', player_midas: '', // 스킨별 그림 (비우면 player 또는 스킨 색 도형)           // player_gun: 오른쪽을 향한 총 (조준 방향으로 회전됨)
   enemy_grunt: '', enemy_runner: '', enemy_shooter: '', enemy_tank: '', enemy_boss: '',
-  enemy_ambusher: '', enemy_sniper: '', enemy_trickster: '', enemy_bomber: '', // 분신(decoy)은 기만자 그림을 그대로 씀
+  enemy_ambusher: '', enemy_sniper: '', enemy_trickster: '', enemy_bomber: '', // 분신(decoy)은 위장 바이러스 그림을 그대로 씀
+  enemy_vessel: '', enemy_colony: '',   // 종양의 영양 혈관, 곰팡이의 포자낭
+  // 보스별 그림 (비우면 enemy_boss → 기본 도형)
+  enemy_boss_staph: '', enemy_boss_pseudo: '', enemy_boss_virus: '', enemy_boss_super: '',
+  enemy_boss_tumor: '', enemy_boss_fungus: '', enemy_boss_parasite: '',
   bullet: '', enemy_bullet: '',         // bullet: 오른쪽을 향한 탄 (진행 방향으로 회전됨)
-  item_small: '', item_large: '',       // 회복약 (전투 드롭 / 합성실 / HUD 공용)
+  item_small: '', item_large: '',       // 리포좀 (전투 드롭 / 합성실 / HUD 공용)
+  item_atp: '',                         // 전투 중 떨어지는 ATP
   // 전투 — 필드
-  floor: '',                            // 바닥 타일 (반복해서 깔림)
+  floor: '',                            // 바닥 타일 (반복해서 깔림). 지역별로 따로 쓰려면 아래 floor_지역
+  floor_skin: '', floor_lung: '', floor_vessel: '', floor_gut: '', floor_marrow: '',
   obstacle_box: '', obstacle_pillar: '', // 장애물 (윗면+앞면이 보이는 쿼터뷰 그림 한 장)
   bg_far: '', bg_mid: '',               // 원경: far = 가장 먼 하늘/행성, mid = 중간 거리 (투명 PNG)
-  // 합성실 코어 1~9단계
+  // 합성실 과립 1~9단계
   orb_1: '', orb_2: '', orb_3: '', orb_4: '', orb_5: '', orb_6: '', orb_7: '', orb_8: '', orb_9: '',
   // 메인 화면 무기 1~9단계 (오른쪽을 향한 옆모습)
   weapon_1: '', weapon_2: '', weapon_3: '', weapon_4: '', weapon_5: '', weapon_6: '', weapon_7: '', weapon_8: '', weapon_9: '',
@@ -248,6 +378,51 @@ for (const [key, path] of Object.entries(ASSET_PATHS)) {
   im.onerror = () => console.warn(`이미지를 불러오지 못했습니다: ${key} → ${path} (기본 도형으로 표시)`);
   im.src = path;
 }
+// ===================================================================
+//  주인공 스프라이트 시트 — assets/player_sheet.png 를 덮어쓰면 바로 적용됩니다
+//  한 장의 PNG를 cols × rows 칸으로 나눈 그림. 칸 순서는 왼쪽 위 → 오른쪽 → 다음 줄
+//  파일이 없거나 못 읽으면 기본 도형으로 그립니다. (덮어쓴 뒤 브라우저 새로고침)
+// ===================================================================
+const PLAYER_SHEET = {
+  path: 'assets/player_sheet.png',
+  cols: 4, rows: 2, frames: 8,   // 가로 4칸 × 세로 2줄 = 8프레임
+  mode: 'anim',                  // 'anim' = 8프레임을 차례로 재생 (걷기·숨쉬기 등)
+                                 // 'direction' = 조준 방향(8방향)에 맞는 칸 하나를 보여줌 (회전 시트용)
+  fps: 10, idleFps: 6,           // anim: 움직일 때 / 가만히 있을 때 초당 프레임
+  flip: true,                    // anim: 왼쪽을 조준하면 좌우 반전 (그림이 오른쪽을 보고 있다고 가정)
+  // direction: 방향별로 쓸 칸 번호(0~7). 방향 순서 = 아래(정면), 오른쪽 아래, 오른쪽, 오른쪽 위, 위(뒷모습), 왼쪽 위, 왼쪽, 왼쪽 아래
+  dirFrames: [0, 1, 2, 3, 4, 5, 6, 7],
+  height: 58,                    // 화면에 그릴 높이(px). 가로는 칸 비율에 맞춰 자동
+  footY: 0.94,                   // 칸 안에서 발(바닥에 닿는 곳)의 세로 위치. 0 = 칸 맨 위, 1 = 맨 아래
+  pixelArt: true,                // 도트 그림이면 true (확대해도 흐려지지 않게)
+};
+{
+  const im = new Image();
+  im.onload = () => { PLAYER_SHEET.img = im; };
+  im.onerror = () => console.warn(`주인공 스프라이트 시트를 불러오지 못했습니다: ${PLAYER_SHEET.path} (기본 도형으로 표시)`);
+  im.src = PLAYER_SHEET.path + '?v=' + Date.now(); // 파일을 덮어쓴 뒤 새로고침하면 캐시 대신 새 그림을 읽도록
+}
+// 시트에서 지금 보여줄 칸 번호. ang = 화면 기준 조준 각도
+function sheetFrame(ang, moving, t) {
+  const S = PLAYER_SHEET;
+  if (S.mode === 'direction') {
+    const dir = ((Math.round((Math.PI / 2 - ang) / (Math.PI / 4)) % 8) + 8) % 8;
+    return S.dirFrames[dir] ?? dir;
+  }
+  return Math.floor(t * (moving ? S.fps : S.idleFps)) % S.frames;
+}
+// 발끝을 (gx, gy)에 맞춰 그림. 그린 그림의 몸 중심 y를 돌려줌
+function drawSheet(f, gx, gy, flip) {
+  const S = PLAYER_SHEET, im = S.img;
+  const fw = im.width / S.cols, fh = im.height / S.rows, h = S.height, w = h * fw / fh;
+  ctx.save(); ctx.translate(gx, gy);
+  if (flip) ctx.scale(-1, 1);
+  if (S.pixelArt) ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(im, (f % S.cols) * fw, Math.floor(f / S.cols) * fh, fw, fh, -w / 2, -h * S.footY, w, h);
+  ctx.restore();
+  return gy - h * S.footY / 2;
+}
+
 // 이미지가 있으면 (x, y) 중심에 그리고 true. 없으면 false → 호출한 쪽이 기본 도형을 그림
 function sprite(key, x, y, w, h, ang = 0) {
   const im = IMG[key];
@@ -283,7 +458,7 @@ addEventListener('keydown', e => {
   // Esc: 전투 중 → 일시정지 메뉴, 메뉴에서 한 번 더 → 메인화면. 합성실·결과 화면 → 메인화면
   if (e.code === 'Escape' && !e.repeat) {
     if (mode === 'battle') { if (B.menu) exitBattle(); else openBattleMenu(); }
-    else if (mode === 'merge') setScreen('hub');
+    else if (mode === 'merge' || mode === 'shop') setScreen('hub');
     else if (mode === 'result') { $('overlay').classList.add('hidden'); setScreen('hub'); }
     return;
   }
@@ -303,7 +478,7 @@ addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; }
 addEventListener('blur', () => { clearKeys(); if (mode === 'battle') B.paused = true; });
 document.addEventListener('visibilitychange', () => { if (document.hidden) clearKeys(); });
 addEventListener('contextmenu', clearKeys);
-cvs.addEventListener('contextmenu', e => e.preventDefault()); // 게임 화면 우클릭 = 코어 판매 (브라우저 메뉴 안 뜨게)
+cvs.addEventListener('contextmenu', e => e.preventDefault()); // 게임 화면 우클릭 = 과립 분해 (브라우저 메뉴 안 뜨게)
 addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
 cvs.addEventListener('mousedown', e => {
   mouse.x = e.clientX; mouse.y = e.clientY;
@@ -322,8 +497,8 @@ cvs.addEventListener('mousedown', e => {
 // ===================================================================
 //  META STATE (저장됨)
 // ===================================================================
-let mode = 'title';   // title | merge | battle | result
-let G = null;         // 진행 상태: 스테이지, 남은 코어, 합성실 코어들
+let mode = 'title';   // title | hub | merge | shop | battle | result
+let G = null;         // 진행 상태: 스테이지, 남은 과립, 합성실 과립들, 면역 기억
 let orbId = 0;
 
 // grow: 0→1 동안 물리 반지름이 서서히 커짐 (합성 직후 주변을 튕겨내지 않도록)
@@ -331,13 +506,16 @@ const makeOrb = (tier, x, y, grow = 1) => ({ id: orbId++, tier, x, y, px: x, py:
 // 회복 아이템 알갱이: 합성되지 않고 전투력에도 포함되지 않음. 클릭하면 획득
 const makeHealOrb = (type, x, y) => Object.assign(makeOrb(1, x, y), { tier: 0, heal: type, r: HEAL_R });
 const baseR = o => o.heal ? HEAL_R : ORBS[o.tier].r;
+// memory = 기억 세포, upg = 면역 기억 강화 레벨, known = 기억한 계열, drift = 기억을 피해 변종이 된 계열, mutations = 쌓인 변이
+const newMeta = () => ({ memory: 0, upg: {}, known: {}, drift: {}, mutations: [] });
 const newProgress = () => ({ stage: 1, drops: 20, cur: rollTier(), next: rollTier(), orbs: [],
-  hp: calcStats([]).hp, regenAt: Date.now(), items: { small: 2, large: 0 }, gold: 0, skins: ['basic'], skin: 'basic' });
+  hp: calcStats([]).hp, regenAt: Date.now(), items: { small: 2, large: 0 }, gold: 0, skins: ['basic'], skin: 'basic', ...newMeta() });
 
 function save() {
   try {
     localStorage.setItem('coreForgeSave', JSON.stringify({
       stage: G.stage, drops: G.drops, cur: G.cur, next: G.next, hp: G.hp, regenAt: G.regenAt, items: G.items, gold: G.gold, skins: G.skins, skin: G.skin,
+      memory: G.memory, upg: G.upg, known: G.known, drift: G.drift, mutations: G.mutations,
       orbs: G.orbs.map(o => [o.tier, Math.round(o.x), Math.round(o.y), o.heal || 0]),
     }));
   } catch {}
@@ -347,9 +525,12 @@ function load() {
     const d = JSON.parse(localStorage.getItem('coreForgeSave'));
     if (!d) return null;
     const orbs = d.orbs.map(([t, x, y, heal]) => heal ? makeHealOrb(heal, x, y) : makeOrb(t, x, y));
+    const m = newMeta();
     return { stage: d.stage, drops: d.drops, cur: d.cur, next: d.next, orbs,
       hp: d.hp ?? calcStats(orbs).hp, regenAt: d.regenAt ?? Date.now(), items: d.items ?? { small: 2, large: 0 }, gold: d.gold ?? 0,
-      skins: Array.isArray(d.skins) ? d.skins : ['basic'], skin: SKINS[d.skin] ? d.skin : 'basic' };
+      skins: Array.isArray(d.skins) ? d.skins : ['basic'], skin: SKINS[d.skin] ? d.skin : 'basic',
+      memory: d.memory ?? m.memory, upg: d.upg ?? m.upg, known: d.known ?? m.known, drift: d.drift ?? m.drift,
+      mutations: Array.isArray(d.mutations) ? d.mutations.filter(k => MUTATIONS[k]) : m.mutations };
   } catch { return null; }
 }
 
@@ -360,23 +541,23 @@ function regenTick() {
   const now = Date.now(), max = maxHp();
   if (G.hp > max) G.hp = max;
   if (G.hp >= max) { G.regenAt = now; return; }
-  const steps = Math.floor((now - G.regenAt) / REGEN_MS);
+  const steps = Math.floor((now - G.regenAt) / regenMs());
   if (steps > 0) {
     G.hp = Math.min(max, G.hp + steps * REGEN_AMOUNT);
-    G.regenAt += steps * REGEN_MS;
+    G.regenAt += steps * regenMs();
     toast(`자연 회복 +${steps * REGEN_AMOUNT} ❤`, '#ff8fb0');
     save();
   }
 }
 function regenText() {
   if (G.hp >= maxHp()) return '체력 가득';
-  const s = Math.max(0, Math.ceil((REGEN_MS - (Date.now() - G.regenAt)) / 1000));
+  const s = Math.max(0, Math.ceil((regenMs() - (Date.now() - G.regenAt)) / 1000));
   return `다음 회복 ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} (+½)`;
 }
 
 function useItem(type) {
   const it = ITEMS[type], max = maxHp();
-  if (!G.items[type]) { toast(`${it.name}이 없습니다`, '#8390ab'); return; }
+  if (!G.items[type]) { toast(`${it.name}이 없습니다 · 🧬 상점에서 구매`, '#8390ab'); return; }
   if (G.hp >= max) { toast('체력이 이미 가득 찼습니다', '#8390ab'); return; }
   G.items[type]--;
   G.hp = Math.min(max, G.hp + it.heal);
@@ -457,7 +638,7 @@ function jarLayout() {
 
 function tryDrop() {
   if (dropCd > 0) return;
-  if (G.drops <= 0) { jarTexts.push({ x: JW / 2, y: 200, text: '코어 부족! 전투로 획득하세요', color: '#ff5e7a', size: 20, t: 0, life: 1.4 }); return; }
+  if (G.drops <= 0) { jarTexts.push({ x: JW / 2, y: 200, text: '과립 부족! 전투로 획득하세요', color: '#ff5e7a', size: 20, t: 0, life: 1.4 }); return; }
   const { sc, ox } = jarLayout();
   const r = ORBS[G.cur].r;
   const x = Math.max(r, Math.min(JW - r, (mouse.x - ox) / sc));
@@ -673,7 +854,7 @@ function renderMerge() {
   if (hov && !hov.heal) {
     ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 2.5; ctx.setLineDash([5, 4]);
     ctx.beginPath(); ctx.arc(hov.x, hov.y, hov.r + 4, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-    const label = `우클릭: 판매 +${sellPrice(hov.tier)} ${GOLD_ICON}`;
+    const label = `우클릭: 분해 +${sellPrice(hov.tier)} ${GOLD_ICON}`;
     ctx.font = 'bold 13px system-ui, "Malgun Gothic", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const tw = ctx.measureText(label).width + 16, ly = Math.max(14, hov.y - hov.r - 18);
     ctx.fillStyle = '#0d1220e6'; ctx.beginPath(); ctx.roundRect(hov.x - tw / 2, ly - 11, tw, 22, 11); ctx.fill();
@@ -694,8 +875,8 @@ function renderMerge() {
   drawOrb(JW + 18 + ORBS[G.next].r, 30 + ORBS[G.next].r, ORBS[G.next].r, G.next);
   ctx.font = '12px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = '#8390ab';
   ctx.fillText('좌클릭: 떨어뜨리기', JW + 18, 220);
-  ctx.fillText('우클릭: 코어 판매', JW + 18, 238);
-  ctx.fillStyle = '#ffe066'; ctx.fillText(`→ ${GOLD_ICON}로 회복약 구매`, JW + 18, 256);
+  ctx.fillText('우클릭: 과립 분해 → ATP', JW + 18, 238);
+  ctx.fillStyle = '#ffe066'; ctx.fillText(`→ 🧬 상점에서 리포좀·스킨 구매`, JW + 18, 256);
   ctx.restore();
 
   // 상단 정보바
@@ -703,8 +884,8 @@ function renderMerge() {
   ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
   ctx.font = 'bold 16px system-ui, "Malgun Gothic", sans-serif';
   const items = [
-    [`남은 코어 ${G.drops}`, G.drops > 0 ? '#e8ecf5' : '#ff5e7a'],
-    [`${GOLD_ICON} ${G.gold.toLocaleString()}`, '#ffe066'],
+    [`남은 과립 ${G.drops}`, G.drops > 0 ? '#e8ecf5' : '#ff5e7a'],
+    [`${GOLD_ICON} ${G.gold.toLocaleString()} ${CUR}`, '#ffe066'],
     [`전투력 ${st.power.toLocaleString()}`, '#ffe066'],
     [`Lv${st.wt} ${WEAPONS[st.wt].name}`, ORBS[st.wt].color],
   ];
@@ -719,7 +900,7 @@ function orbAtMouse() {
   return G.orbs.find(o => !o.dead && Math.hypot(o.x - jx, o.y - jy) < o.r + 4) || null;
 }
 
-// 코어 판매 → 골드. 무기를 결정하는 유일한 최고 단계 코어는 한 번 더 우클릭해야 팔림
+// 과립 분해 → ATP. 무기를 결정하는 유일한 최고 단계 과립은 한 번 더 우클릭해야 분해됨
 let sellConfirm = null;
 function trySellOrb() {
   const o = orbAtMouse();
@@ -729,7 +910,7 @@ function trySellOrb() {
   const isWeapon = o.tier === st.wt && G.orbs.filter(x => !x.heal && x.tier === o.tier).length === 1;
   if (isWeapon && (!sellConfirm || sellConfirm.id !== o.id || perfNow - sellConfirm.t > 2500)) {
     sellConfirm = { id: o.id, t: perfNow };
-    jarTexts.push({ x: o.x, y: o.y - o.r - 10, text: '무기 코어! 팔면 무기 단계가 내려갑니다 · 한 번 더 우클릭', color: '#ffb84d', size: 14, t: 0, life: 2.2 });
+    jarTexts.push({ x: o.x, y: o.y - o.r - 10, text: '무기 과립! 분해하면 무기 단계가 내려갑니다 · 한 번 더 우클릭', color: '#ffb84d', size: 14, t: 0, life: 2.2 });
     return;
   }
   sellConfirm = null;
@@ -741,10 +922,10 @@ function trySellOrb() {
   save();
 }
 
-// 상점: 골드로 회복약 구매
+// 상점: ATP로 리포좀 구매
 function buyItem(type) {
   const it = ITEMS[type];
-  if (G.gold < it.price) { toast(`${GOLD_ICON} 골드가 부족합니다 (${it.price} 필요) · 합성실에서 코어를 우클릭해 파세요`, '#ff5e7a'); return; }
+  if (G.gold < it.price) { toast(`${GOLD_ICON} ATP가 부족합니다 (${it.price} 필요) · 합성실에서 과립을 우클릭해 분해하세요`, '#ff5e7a'); return; }
   G.gold -= it.price; G.items[type]++;
   toast(`${it.icon} ${it.name} 구매! (-${it.price} ${GOLD_ICON})`, '#ffe066');
   save();
@@ -859,18 +1040,32 @@ function renderHub() {
 
   // 텍스트
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = 'bold 15px system-ui, sans-serif'; ctx.fillStyle = '#8390ab';
-  ctx.fillText(isBossStage(G.stage) ? `STAGE ${G.stage}  ·  ⚠ BOSS` : `STAGE ${G.stage}`, cx, 34);
+  ctx.font = 'bold 15px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = regionOf(G.stage).line;
+  ctx.fillText(`STAGE ${G.stage}  ·  ${stageLabel(G.stage)}`, cx, 26);
+  if (isBossStage(G.stage)) {
+    const bd = BOSSES[bossFor(G.stage)];
+    ctx.font = 'bold 14px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = bd.color;
+    ctx.fillText(`⚠ BOSS · ${bd.name}`, cx, 46);
+  }
   ctx.font = `bold ${Math.round(30 * Math.min(1, sc + 0.2))}px system-ui, "Malgun Gothic", sans-serif`;
   ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 16;
-  ctx.fillText(`Lv${st.wt} ${w.name}`, cx, 72); ctx.shadowBlur = 0;
+  ctx.fillText(`Lv${st.wt} ${w.name}`, cx, 78); ctx.shadowBlur = 0;
+  // 우상단: 재화 & 변이
+  ctx.textAlign = 'right'; ctx.font = 'bold 14px system-ui, "Malgun Gothic", sans-serif';
+  ctx.fillStyle = '#ffe066'; ctx.fillText(`${GOLD_ICON} ${G.gold.toLocaleString()} ${CUR}`, W - 16, 52);
+  ctx.fillStyle = '#c9a8ff'; ctx.fillText(`🧬 기억 세포 ${G.memory}`, W - 16, 72);
+  if (G.mutations.length) {
+    ctx.font = '12px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = '#ff8fa3';
+    ctx.fillText(`변이: ${G.mutations.map(k => MUTATIONS[k].icon + MUTATIONS[k].name).join(' · ')}`, W - 16, 92);
+  }
+  ctx.textAlign = 'center';
 
   const sy = py + 50 * sc + 20;
   ctx.font = 'bold 26px system-ui, sans-serif'; ctx.fillStyle = st.power >= rec ? '#5ef0c0' : '#ffe066';
   ctx.fillText(`전투력 ${st.power.toLocaleString()}`, cx, sy);
   ctx.font = '14px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = '#8390ab';
   ctx.fillText(`권장 전투력 ${rec.toLocaleString()} / 무기 Lv${recommendLv(G.stage)}`, cx, sy + 26);
-  ctx.fillText(`공격력 x${st.atk.toFixed(2)}  ·  최대 체력 ${st.hp}  ·  발사 ${w.shots}발  ·  남은 코어 ${G.drops}`, cx, sy + 46);
+  ctx.fillText(`공격력 x${st.atk.toFixed(2)}  ·  최대 체력 ${st.hp}  ·  발사 ${w.shots}발  ·  남은 과립 ${G.drops}`, cx, sy + 46);
   const sk = skinOf();
   ctx.fillStyle = sk.color;
   ctx.fillText(`👕 ${sk.name} · 이동속도 ${Math.round(playerSpeed(st.wt, sk))} / 최대 ${PLAYER_SPEED_MAX}${sk.abilityDesc ? ' · ' + sk.abilityDesc : ''}`, cx, sy + 66);
@@ -907,58 +1102,64 @@ const BACKDROP = (() => {
 })();
 
 function renderBackdrop() {
+  const R = B.region, t = B.t;
   const ox = B.cam.x - WORLD_W / 2, oy = (B.cam.y - WORLD_H / 2) * TILT;
   const sky = ctx.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, '#05070f'); sky.addColorStop(1, '#151a36');
+  sky.addColorStop(0, R.sky[0]); sky.addColorStop(1, R.sky[1]);
   ctx.fillStyle = sky; ctx.fillRect(-50, -50, W + 100, H + 100);
 
-  // 가장 먼 층 (카메라 이동의 8%만 따라감)
+  // 가장 먼 층 (카메라 이동의 8%만 따라감) — 체액 속을 떠다니는 작은 입자 + 은은한 빛
   const fx = W / 2 - ox * 0.08, fy = H / 2 - oy * 0.08;
   if (IMG.bg_far) {
     const s = Math.max(W, H) * 2.2;
     ctx.drawImage(IMG.bg_far, fx - s / 2, fy - s / 2 * IMG.bg_far.height / IMG.bg_far.width, s, s * IMG.bg_far.height / IMG.bg_far.width);
   } else {
-    for (const st of BACKDROP.stars) { ctx.globalAlpha = st.a; ctx.fillStyle = '#cfd8ff'; ctx.fillRect(fx + st.x, fy + st.y, st.s, st.s); }
+    const pg = ctx.createRadialGradient(fx + 520, fy - 260, 40, fx + 520, fy - 260, 620);
+    pg.addColorStop(0, R.glow); pg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(fx + 520, fy - 260, 620, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = R.speck;
+    for (const st of BACKDROP.stars) {
+      ctx.globalAlpha = st.a * 0.6;
+      ctx.beginPath(); ctx.arc(fx + st.x, fy + st.y + Math.sin(t * 0.6 + st.x) * 6, st.s, 0, Math.PI * 2); ctx.fill();
+    }
     ctx.globalAlpha = 1;
-    const pg = ctx.createRadialGradient(fx + 520, fy - 260, 40, fx + 520, fy - 260, 520);
-    pg.addColorStop(0, '#5a3d8a'); pg.addColorStop(0.7, '#2a1f4a'); pg.addColorStop(1, 'rgba(20,16,40,0)');
-    ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(fx + 520, fy - 260, 520, 0, Math.PI * 2); ctx.fill();
   }
 
-  // 중간 층 (카메라 이동의 30%) — 멀리 떠 있는 거대한 바위들
+  // 중간 층 (카메라 이동의 30%) — 멀리 떠다니는 커다란 세포들
   const mx = W / 2 - ox * 0.3, my = H / 2 - oy * 0.3;
   if (IMG.bg_mid) {
     const s = Math.max(W, H) * 2.6;
     ctx.drawImage(IMG.bg_mid, mx - s / 2, my - s / 2 * IMG.bg_mid.height / IMG.bg_mid.width, s, s * IMG.bg_mid.height / IMG.bg_mid.width);
   } else {
     for (const r of BACKDROP.rocks) {
-      const x = mx + r.x, y = my + r.y;
-      ctx.fillStyle = '#1b2140';
-      ctx.beginPath(); ctx.ellipse(x, y, r.w / 2, r.h * 0.35, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#11152b';
-      ctx.beginPath(); ctx.moveTo(x - r.w / 2, y); ctx.lineTo(x + r.w / 2, y); ctx.lineTo(x + r.w * 0.1, y + r.h * 1.4); ctx.lineTo(x - r.w * 0.15, y + r.h); ctx.closePath(); ctx.fill();
+      const x = mx + r.x, y = my + r.y + Math.sin(t * 0.4 + r.x) * 10;
+      ctx.fillStyle = R.blob;
+      ctx.beginPath(); ctx.ellipse(x, y, r.w / 2, r.h * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = R.blobIn;
+      ctx.beginPath(); ctx.ellipse(x - r.w * 0.06, y - r.h * 0.04, r.w * 0.22, r.h * 0.2, 0, 0, Math.PI * 2); ctx.fill();
     }
   }
 }
 
 // ---------- 필드 (떠 있는 사각 플랫폼) ----------
 function renderField() {
-  const x0 = toSX(0), y0 = toSY(0), x1 = toSX(WORLD_W), y1 = toSY(WORLD_H);
+  const R = B.region, x0 = toSX(0), y0 = toSY(0), x1 = toSX(WORLD_W), y1 = toSY(WORLD_H);
   // 앞면 (두께)
   const fg = ctx.createLinearGradient(0, y1, 0, y1 + FIELD_DEPTH);
-  fg.addColorStop(0, '#273150'); fg.addColorStop(1, '#0d1120');
+  fg.addColorStop(0, R.side[0]); fg.addColorStop(1, R.side[1]);
   ctx.fillStyle = fg; ctx.fillRect(x0, y1, x1 - x0, FIELD_DEPTH);
   // 윗면 (바닥)
-  if (IMG.floor) {
+  const floorImg = IMG['floor_' + R.key] || IMG.floor;
+  if (floorImg) {
     ctx.save();
     ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
     ctx.translate(x0, y0); ctx.scale(1, TILT);
-    ctx.fillStyle = ctx.createPattern(IMG.floor, 'repeat');
+    ctx.fillStyle = ctx.createPattern(floorImg, 'repeat');
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
     ctx.restore();
   } else {
-    ctx.fillStyle = '#18213a'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-    ctx.strokeStyle = '#222d4c'; ctx.lineWidth = 1; ctx.beginPath();
+    ctx.fillStyle = R.floor; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    ctx.strokeStyle = R.grid; ctx.lineWidth = 1; ctx.beginPath();
     const step = 80;
     const gx0 = Math.max(0, Math.floor((B.cam.x - W / 2) / step) * step), gx1 = Math.min(WORLD_W, B.cam.x + W / 2);
     const gy0 = Math.max(0, Math.floor((B.cam.y - H / TILT / 2) / step) * step), gy1 = Math.min(WORLD_H, B.cam.y + H / TILT / 2);
@@ -966,7 +1167,7 @@ function renderField() {
     for (let y = gy0; y <= gy1; y += step) { ctx.moveTo(Math.max(x0, 0), toSY(y)); ctx.lineTo(Math.min(x1, W), toSY(y)); }
     ctx.stroke();
   }
-  ctx.strokeStyle = '#3d4b70'; ctx.lineWidth = 3; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  ctx.strokeStyle = R.edge; ctx.lineWidth = 3; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
 }
 
 // ---------- 장애물 ----------
@@ -1037,22 +1238,24 @@ function startBattle() {
   clearKeys();
   const st = calcStats(G.orbs);
   if (G.hp <= 0) {
-    toast('체력이 없습니다! 회복약을 쓰거나 자연 회복을 기다리세요', '#ff5e7a');
+    toast('체력이 없습니다! 리포좀을 쓰거나 자연 회복을 기다리세요', '#ff5e7a');
     return;
   }
   $('healMenu').classList.add('hidden');
   const px = WORLD_W / 2, py = WORLD_H / 2, skin = skinOf();
+  const bossKey = isBossStage(G.stage) ? bossFor(G.stage) : null;
   B = {
-    stage: G.stage, wave: 0, waves: 3, queue: [], spawnT: 0, spawnCount: 0, betweenT: 1.2, t: 0, paused: false,
-    weapon: WEAPONS[st.wt], color: ORBS[st.wt].color, atk: st.atk * (skin.atk ?? 1), rateMul: skin.rate ?? 1, skin,
-    skill: 0, skillReady: false, menu: false, flashT: 0,
-    player: { x: px, y: py, r: 13, maxHp: st.hp, inv: 0, cd: 0, ang: 0, speed: playerSpeed(st.wt, skin), queued: false, // 체력은 G.hp 를 그대로 사용
+    stage: G.stage, cycle: cycleOf(G.stage), region: regionOf(G.stage), bossKey, bossDef: bossKey ? BOSSES[bossKey] : null,
+    wave: 0, waves: 3, queue: [], spawnT: 0, spawnCount: 0, betweenT: 1.2, t: 0, paused: false,
+    weapon: WEAPONS[st.wt], color: ORBS[st.wt].color, atk: st.atk * (skin.atk ?? 1) * memAtk(), rateMul: (skin.rate ?? 1) * memRate(), skin,
+    skill: 0, skillReady: false, menu: false, flashT: 0, atpGained: 0,
+    player: { x: px, y: py, r: 13, maxHp: st.hp, inv: 0, cd: 0, ang: 0, speed: playerSpeed(st.wt, skin), queued: false, moving: false, // 체력은 G.hp 를 그대로 사용
       shield: skin.ability === 'shield', shieldT: 0, dashT: 0, dashCd: 0, dx: 1, dy: 0 },
     cam: { x: px, y: py },
-    obstacles: [], enemies: [], bullets: [], eBullets: [], parts: [], texts: [], pickups: [], rings: [], marks: [],
+    obstacles: [], enemies: [], bullets: [], eBullets: [], parts: [], texts: [], pickups: [], rings: [], marks: [], pools: [],
   };
   B.obstacles = genObstacles();
-  bText(`STAGE ${B.stage}`, '#e8ecf5', 40, 1.4);
+  bText(`STAGE ${B.stage} · ${B.region.name} ${regionStep(B.stage)}/${REGION_LEN}`, '#e8ecf5', 36, 1.4);
   setScreen('battle');
 }
 
@@ -1072,17 +1275,18 @@ function buildWave(w) {
 }
 
 let enemyId = 0;
-// 화면 바로 바깥(카메라 시야 테두리 근처)의 빈 자리에서 등장
-function spawnEnemy(type) {
+// 화면 바로 바깥(카메라 시야 테두리 근처)의 빈 자리에서 등장. 만든 적을 돌려줌
+// opt: x, y = 정해진 자리 / hp = 체력 직접 지정 / child = 분열로 생긴 작은 적 / rMul = 크기 배율 / minion = 보스 부하
+function spawnEnemy(type, opt = {}) {
   const d = ENEMIES[type], hw = W / 2 + 60, hh = H / TILT / 2 + 60;
-  let x, y, ok = false;
+  let x = opt.x, y = opt.y, ok = opt.x !== undefined;
   for (let i = 0; i < 40 && !ok; i++) {
     const side = Math.floor(Math.random() * 4), t = Math.random() * 2 - 1;
     x = B.cam.x + (side === 0 ? -hw : side === 1 ? hw : t * hw);
     y = B.cam.y + (side === 2 ? -hh : side === 3 ? hh : t * hh);
     ok = x > d.r && y > d.r && x < WORLD_W - d.r && y < WORLD_H - d.r && !pointBlocked(x, y);
   }
-  if (d.spawn === 'ambush') { // 매복병: 플레이어 앞쪽 어딘가의 장애물 옆에 숨어서 대기
+  if (d.spawn === 'ambush' && opt.x === undefined) { // 잠복 바이러스: 플레이어 앞쪽 어딘가의 장애물 옆에 숨어서 대기
     for (let i = 0; i < 60; i++) {
       const o = B.obstacles[Math.floor(Math.random() * B.obstacles.length)];
       if (!o) break;
@@ -1104,17 +1308,165 @@ function spawnEnemy(type) {
     }
   }
   // 변종: 5마리마다 1마리는 거대(크기↑, 체력 1.2배), 3마리마다 1마리는 날쌘(크기 0.8배, 속도 1.5배). 겹치면 거대 우선
-  let variant = null, rMul = 1, hpMul = 1, spdMul = 1;
-  if (type !== 'boss') {
+  let variant = null, rMul = opt.rMul || 1, hpMul = 1, spdMul = 1;
+  const normal = type !== 'boss' && !d.static; // 보스·고정 구조물이 아닌 일반 적
+  if (normal && !opt.child) {
     const n = ++B.spawnCount;
     if (n % 5 === 0) { variant = 'big'; rMul = 1.3; hpMul = 1.2; }
     else if (n % 3 === 0) { variant = 'fast'; rMul = 0.8; spdMul = 1.5; }
   }
-  const hp = d.hp * hpMult(B.stage) * hpMul;
+  const bd = type === 'boss' ? B.bossDef : null;
+  const hp = opt.hp ?? d.hp * hpMult(B.stage) * hpMul * (bd ? bd.hpMul : 1);
   const speed = Math.min(ENEMY_SPEED_MAX, d.speed * ENEMY_SPEED_SCALE * enemySpeedMult(B.stage) * spdMul);
-  B.enemies.push({ id: enemyId++, type, variant, x, y, r: d.r * rMul, hp, maxHp: hp, speed, color: d.color,
+  const e = { id: enemyId++, type, variant, x, y, r: (bd ? bd.r : d.r) * rMul, hp, maxHp: hp, speed, color: bd ? bd.color : d.color,
     kx: 0, ky: 0, flash: 0, slideT: 0, slideDir: Math.random() < 0.5 ? 1 : -1, fireT: (d.fire || 0) * Math.random() + 0.8,
-    alpha: 1, st: d.start || '', stT: 0, coverT: 0, losT: 0, los: false, cloakCd: 1 + Math.random() * 2, stun: 0, bleedT: 0, bleedDps: 0 });
+    alpha: 1, st: d.start || '', stT: 0, coverT: 0, losT: 0, los: false, cloakCd: 1 + Math.random() * 2, stun: 0, bleedT: 0, bleedDps: 0,
+    family: d.family || null, child: !!opt.child, minion: !!opt.minion };
+  // 기억했던 계열인데 이번 주기에 변종이 됨 → 기억 보너스(ATP) 없음
+  e.drift = !!(e.family && G.drift[e.family]);
+  if (normal) { // 주기 변이
+    if (hasMut('capsule')) e.shell = 2;
+    if (hasMut('spore')) e.sporeT = 2 + Math.random() * 4;
+    if (hasMut('cloak')) e.mcT = Math.random() * 5;
+  }
+  B.enemies.push(e);
+  if (bd) { e.boss = B.bossKey; GIMMICKS[bd.gimmick].init(e); }
+  return e;
+}
+
+// 보스 주변에 부하 소환
+function spawnMinion(boss, kind) {
+  const a = Math.random() * Math.PI * 2;
+  const m = spawnEnemy(kind, { x: boss.x + Math.cos(a) * (boss.r + 40), y: boss.y + Math.sin(a) * (boss.r + 40), minion: true });
+  pushOut(m, m.r); bBurst(m.x, m.y, m.color, 10, 140);
+  return m;
+}
+// 필드 안의 빈 자리 (cx, cy 에서 dMin~dMax 거리). 못 찾으면 null
+function freeSpotNear(cx, cy, dMin, dMax, r = 24) {
+  for (let i = 0; i < 60; i++) {
+    const a = Math.random() * Math.PI * 2, d = dMin + Math.random() * (dMax - dMin);
+    const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
+    if (x > r && y > r && x < WORLD_W - r && y < WORLD_H - r && !pointBlocked(x, y)) return { x, y };
+  }
+  return null;
+}
+
+// ---------- 보스 기믹 ----------
+// init: 등장할 때 / update: 매 프레임 (이동을 덮어쓰려면 [x, y, 속도배율] 반환) / hurt: 받는 피해 조절 (바뀐 피해 반환) / after: 맞은 뒤
+const GIMMICKS = {
+  // 포도알균 군체: 체력이 10% 줄 때마다 알갱이(구균) 2마리가 떨어져 나옴
+  shed: {
+    init(e) { e.shedNext = 0.9; },
+    update() {},
+    hurt(e, dmg) { return dmg; },
+    after(e) {
+      while (e.hp > 0 && e.hp / e.maxHp < e.shedNext) {
+        e.shedNext -= 0.1;
+        for (let i = 0; i < 2; i++) spawnMinion(e, 'grunt');
+      }
+    },
+  },
+  // 녹농균 바이오필름: 주기적으로 보호막. 일반탄은 막히고, 관통탄은 절반, 퍼포린 창·그물 폭발은 막을 깨뜨림
+  film: {
+    init(e) { e.filmT = 0; e.filmCd = 4; },
+    update(e, dt) {
+      if (e.filmT > 0) { e.filmT -= dt; return; }
+      if ((e.filmCd -= dt) <= 0) { e.filmT = 3.5; e.filmCd = e.raged ? 5.5 : 7.5; bText('🛡 바이오필름! 관통 공격으로 뚫으세요', '#5fd08a', 22, 1); }
+    },
+    hurt(e, dmg, src) {
+      if (e.filmT <= 0) return dmg;
+      if (src && src.ghost) { e.filmT = 0; bText('필름 파괴!', '#c6ffd8', 24, 0.8); bBurst(e.x, e.y, '#5fd08a', 24, 260); return dmg; }
+      if (!src) return dmg * 0.5;                                  // 지속 피해
+      if (src.pierce > 0 || src.kind !== 'shot') return dmg * 0.5; // 관통탄·폭발
+      if (Math.random() < 0.15) bBurst(e.x, e.y, '#5fd08a', 3, 80);
+      return 0;
+    },
+    after() {},
+  },
+  // 변이 바이러스 군주: 분신 여러 개를 만들고 그 사이로 자리를 바꿈. 옵소닌 표지에 닿은 분신은 사라짐
+  clone: {
+    init(e) { e.cloneCd = 5; },
+    update(e, dt) {
+      if ((e.cloneCd -= dt) > 0) return;
+      e.cloneCd = e.raged ? 7 : 10;
+      const p = B.player, n = e.raged ? 4 : 3, me = Math.floor(Math.random() * (n + 1)), off = Math.random() * Math.PI * 2;
+      for (let i = 0; i <= n; i++) {
+        const a = off + i / (n + 1) * Math.PI * 2, o = { x: p.x + Math.cos(a) * 360, y: p.y + Math.sin(a) * 360 };
+        pushOut(o, e.r);
+        bBurst(o.x, o.y, e.color, 14, 180);
+        if (i === me) { e.x = o.x; e.y = o.y; continue; }
+        B.enemies.push({ ...e, id: enemyId++, type: 'decoy', look: 'boss', fragile: true, life: 9, st: '', x: o.x, y: o.y, kx: 0, ky: 0, minion: false });
+      }
+      bText('분신이 섞였습니다! 진짜를 찾으세요', '#e08cff', 22, 1);
+    },
+    hurt(e, dmg) { return dmg; },
+    after() {},
+  },
+  // 슈퍼박테리아: 같은 종류의 공격을 계속 맞으면 그 공격에 내성(최대 60%), 시간이 지나면 서서히 풀림
+  resist: {
+    init(e) { e.res = {}; },
+    update(e, dt) { for (const k in e.res) e.res[k] = Math.max(0, e.res[k] - dt * 0.06); },
+    hurt(e, dmg, src) {
+      const k = src ? (src.kind || 'shot') : 'bleed', r = e.res[k] || 0;
+      e.res[k] = Math.min(0.6, r + dmg / e.maxHp * 3);
+      return dmg * (1 - r);
+    },
+    after() {},
+  },
+  // 종양: 영양 혈관이 살아 있는 동안 재생하고 받는 피해 -40%
+  vessels: {
+    init(e) {
+      for (let i = 0; i < 4; i++) {
+        const s = freeSpotNear(e.x, e.y, 320, 720) || freeSpotNear(WORLD_W / 2, WORLD_H / 2, 200, 900);
+        if (s) spawnEnemy('vessel', { x: s.x, y: s.y, hp: e.maxHp * 0.07 });
+      }
+    },
+    update(e, dt) {
+      const n = B.enemies.filter(o => o.type === 'vessel' && !o.dead).length;
+      if (n > 0) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.006 * n * dt);
+      else if (!e.cut) { e.cut = true; bText('혈관 차단! 종양이 더 이상 재생하지 못합니다', '#ff8a96', 22, 1.2); }
+    },
+    hurt(e, dmg) { return e.cut ? dmg : dmg * 0.6; },
+    after() {},
+  },
+  // 곰팡이 군락: 플레이어 근처에 포자낭을 심음 (최대 5개). 포자낭은 자라면서 포자탄을 쏨
+  colony: {
+    init(e) { e.colCd = 3; },
+    update(e, dt) {
+      if ((e.colCd -= dt) > 0) return;
+      e.colCd = e.raged ? 5 : 7;
+      if (B.enemies.filter(o => o.type === 'colony' && !o.dead).length >= 5) return;
+      const s = freeSpotNear(B.player.x, B.player.y, 160, 380);
+      if (!s) return;
+      const c = spawnEnemy('colony', { x: s.x, y: s.y, hp: e.maxHp * 0.03 });
+      c.grow = 0; bBurst(c.x, c.y, c.color, 14, 140);
+      bText('🍄 포자낭이 자랍니다!', '#9bd45a', 20, 0.8);
+    },
+    hurt(e, dmg) { return dmg; },
+    after() {},
+  },
+  // 기생충: 세포 속으로 숨어(무적·거의 투명) 빠르게 다가온 뒤 튀어나오며 사방으로 탄. 옵소닌 표지에 닿으면 끌려나옴
+  burrow: {
+    init(e) { e.burT = 0; e.burCd = 5; },
+    update(e, dt, dx, dy, dist) {
+      if (e.burT > 0) {
+        e.burT -= dt; e.alpha = 0.1;
+        if (e.burT <= 0) burrowOut(e, true);
+        return [dx / dist, dy / dist, 2.6];
+      }
+      if ((e.burCd -= dt) <= 0 && e.st === 'idle') {
+        e.burT = 2.4; e.burCd = e.raged ? 6 : 8.5;
+        bBurst(e.x, e.y, e.color, 20, 200); bText('기생충이 세포 속으로 숨었습니다!', '#d8c27a', 22, 1);
+      }
+    },
+    hurt(e, dmg) { return e.burT > 0 ? 0 : dmg; },
+    after() {},
+  },
+};
+function burrowOut(e, attack) {
+  e.burT = 0; e.alpha = 1; shake = Math.max(shake, 10);
+  bBurst(e.x, e.y, e.color, 30, 260);
+  if (attack) { const o = Math.random(); for (let i = 0; i < 14; i++) enemyShoot(e, o + i / 14 * Math.PI * 2, ENEMIES.boss.bulletSpeed * 1.1); }
 }
 
 // ---------- 시야 / 엄폐 ----------
@@ -1225,7 +1577,9 @@ const AI = {
   },
   // 보스: 거리를 재며 맴돌다가 패턴을 골라 예고(이름 표시) → 시전. 체력 50% 이하면 분노(빨라짐)
   boss(e, d, dx, dy, dist, dt) {
-    if (!e.raged && e.hp < e.maxHp * 0.5) { e.raged = true; bText('⚠ 보스 분노! 패턴이 빨라집니다', '#ff3b6b', 26, 1.4); shake = 14; }
+    if (!e.raged && e.hp < e.maxHp * 0.5) { e.raged = true; bText(`⚠ ${BOSSES[e.boss].name} 분노! 패턴이 빨라집니다`, '#ff3b6b', 26, 1.4); shake = 14; }
+    const gm = GIMMICKS[BOSSES[e.boss].gimmick].update(e, dt, dx, dy, dist);
+    if (gm) return gm;
     const rs = e.raged ? 1.35 : 1;
     if (!e.st || e.st === 'idle') {
       if (!e.st) { e.st = 'idle'; e.stT = 1.2; }
@@ -1253,6 +1607,9 @@ const AI = {
     else if (e.tick <= 0) bossIdle(e);
     return [0, 0, 0];
   },
+  // 고정 구조물: 움직이지 않음. 포자낭은 시간이 지나며 커짐
+  vessel() { return [0, 0, 0]; },
+  colony(e, d, dx, dy, dist, dt) { e.grow = Math.min(1, (e.grow || 0) + dt / 8); e.r = d.r * (0.7 + 0.7 * e.grow); return [0, 0, 0]; },
   // 자폭병: 가까워지면 속도를 올려 돌진 → 폭발 범위에 들어오면 점화(깜빡임 + 바닥 경고원) 후 폭발
   bomber(e, d, dx, dy, dist, dt) {
     if (e.st === 'fuse') {
@@ -1270,9 +1627,10 @@ const AI = {
 function bossIdle(e) { e.st = 'idle'; e.stT = (e.raged ? 0.8 : 1.5) + Math.random() * 0.6; }
 
 function bossStart(e, dx, dy, dist) {
-  const pool = Object.keys(BOSS_PATTERNS).filter(k => BOSS_PATTERNS[k].minStage <= B.stage && k !== e.last);
+  const bd = BOSSES[e.boss];
   const minions = B.enemies.filter(o => !o.dead && o.minion).length;
-  const pick = pool.filter(k => k !== 'summon' || minions < 6);
+  let pick = bd.patterns.filter(k => k !== e.last && (k !== 'summon' || (bd.summon.length && minions < 6)));
+  if (!pick.length) pick = bd.patterns.filter(k => k !== 'summon');
   const k = pick[Math.floor(Math.random() * pick.length)];
   const P = BOSS_PATTERNS[k];
   e.last = k; e.st = k; e.tick = P.warn; e.n = P.count; e.spin = Math.random() * Math.PI * 2;
@@ -1300,13 +1658,8 @@ function bossFire(e, d, aim, rs) {
       break;
     }
     case 'summon': { // 주변에 부하 소환
-      const kinds = B.stage >= 10 ? ['grunt', 'bomber', 'runner'] : ['grunt', 'bomber'];
-      for (let i = 0; i < (e.raged ? 4 : 3); i++) {
-        spawnEnemy(kinds[Math.floor(Math.random() * kinds.length)]);
-        const m = B.enemies[B.enemies.length - 1], a = Math.random() * Math.PI * 2;
-        m.x = e.x + Math.cos(a) * (e.r + 40); m.y = e.y + Math.sin(a) * (e.r + 40); m.minion = true;
-        pushOut(m, m.r); bBurst(m.x, m.y, m.color, 10, 140);
-      }
+      const kinds = BOSSES[e.boss].summon;
+      for (let i = 0; i < (e.raged ? 4 : 3); i++) spawnMinion(e, kinds[Math.floor(Math.random() * kinds.length)]);
       break;
     }
     case 'rain': { // 플레이어 주변에 포격 표시 → 잠시 후 폭발
@@ -1363,7 +1716,7 @@ function bomberBlast(e, armed) {
   for (const o of B.enemies) {
     if (o === e || o.dead) continue;
     const ox = o.x - e.x, oy = o.y - e.y, od = Math.hypot(ox, oy) || 1;
-    if (od < d.blast + o.r) damageEnemy(o, dmg, { gain: false, kx: ox / od * 300, ky: oy / od * 300 });
+    if (od < d.blast + o.r) damageEnemy(o, dmg, { gain: false, kind: 'env', kx: ox / od * 300, ky: oy / od * 300 });
   }
   if (armed && Math.hypot(p.x - e.x, p.y - e.y) < d.blast + p.r) hurt(e.x, e.y);
 }
@@ -1372,7 +1725,7 @@ function splitTrickster(e) {
   e.split = true;
   for (const s of [-1, 1]) {
     const a = Math.random() * Math.PI * 2;
-    B.enemies.push({ ...e, id: enemyId++, type: 'decoy', look: 'trickster', fragile: true, life: 7, st: '', alpha: 1,
+    B.enemies.push({ ...e, id: enemyId++, type: 'decoy', look: 'trickster', fragile: true, life: 7, st: '', alpha: 1, shell: 0, sporeT: undefined,
       x: e.x + Math.cos(a) * 30 * s, y: e.y + Math.sin(a) * 30 * s, kx: Math.cos(a) * 260 * s, ky: Math.sin(a) * 260 * s });
   }
   e.st = 'cloak'; e.stT = 1.8; // 본체는 분신 사이로 사라짐
@@ -1380,20 +1733,39 @@ function splitTrickster(e) {
 }
 
 // 적에게 피해 주기 (일반 공격이면 스킬 게이지 충전)
+// src: null = 지속 피해(보체 구멍) / { gain, kind: 'shot'|'skill_<스킬>'|'env', pierce, ghost, kx, ky }
 function damageEnemy(e, dmg, src) {
   if (e.dead) return;
   if (e.fragile) dmg = e.hp;
+  if (src && e.shell > 0) { // 변이 '피막': 공격 한 번을 통째로 막음
+    e.shell--; e.flash = 0.08;
+    bBurst(e.x, e.y, MUTATIONS.capsule.color, 6, 120);
+    return;
+  }
+  if (e.type === 'boss') dmg = GIMMICKS[BOSSES[e.boss].gimmick].hurt(e, dmg, src);
   const before = e.hp;
   e.hp -= dmg;
   if (src) {
     e.flash = 0.08;
-    if (src.gain && !e.fragile) addSkill(Math.min(dmg, before) / e.maxHp * (e.type === 'boss' ? SKILL_GAIN_BOSS : SKILL_GAIN) * (B.skin.ability === 'sharp' ? 1.3 : 1));
-    if (src.kx && e.type !== 'boss') { e.kx += src.kx; e.ky += src.ky; }
+    if (src.gain && !e.fragile) addSkill(Math.min(dmg, before) / e.maxHp * (e.type === 'boss' ? SKILL_GAIN_BOSS : SKILL_GAIN) * (B.skin.ability === 'sharp' ? 1.3 : 1) * memSkill());
+    if (src.kx && e.type !== 'boss' && !ENEMIES[e.type].static) { e.kx += src.kx; e.ky += src.ky; }
     if (e.type === 'trickster' && !e.split && e.hp > 0) splitTrickster(e);
   }
+  if (e.type === 'boss' && e.hp > 0) GIMMICKS[BOSSES[e.boss].gimmick].after(e);
   if (e.hp <= 0) {
     e.dead = true;
     if (e.type === 'bomber') bomberBlast(e, false); // 쏴서 터뜨리면 주변 적이 휘말림
+    if (e.type === 'boss') { // 보스가 쓰러지면 딸린 구조물도 함께 무너짐
+      for (const o of B.enemies) if (!o.dead && (o.type === 'vessel' || (o.type === 'decoy' && o.look === 'boss'))) { o.dead = true; bBurst(o.x, o.y, o.color, 16, 180); }
+    }
+    const normal = e.type !== 'boss' && !ENEMIES[e.type].static && !e.fragile;
+    if (normal && hasMut('split') && !e.child) { // 변이 '빠른 분열'
+      for (const s of [-1, 1]) {
+        const c = spawnEnemy(e.type, { x: e.x + s * e.r, y: e.y, child: true, rMul: 0.65, hp: e.maxHp * 0.3 });
+        c.st = ''; c.alpha = 1; c.kx = s * 220; c.ky = (Math.random() - 0.5) * 220; pushOut(c, c.r);
+      }
+    }
+    if (normal && hasMut('toxin')) B.pools.push({ x: e.x, y: e.y, r: 46, t: 0, life: 3.2 }); // 변이 '독소'
     if (!e.fragile) {
       dropLoot(e);
       const ab = B.skin.ability;
@@ -1424,7 +1796,7 @@ function useSkill() {
   const aim = screenToWorld(mouse.x, mouse.y), td = Math.max(60, Math.min(520, Math.hypot(aim.x - p.x, aim.y - p.y)));
   const shot = (ang, o) => B.bullets.push(Object.assign({
     x: p.x + Math.cos(ang) * 18, y: p.y + Math.sin(ang) * 18, vx: Math.cos(ang) * o.speed, vy: Math.sin(ang) * o.speed,
-    hit: new Set(), skill: true, pierce: 0, life: 1.2, color: col }, o));
+    hit: new Set(), skill: true, kind: 'skill_' + w.skill, pierce: 0, life: 1.2, color: col }, o));
   if (w.skill === 'pierce') shot(a, { speed: 1150, r: 13, dmg: base * 10, pierce: 999, ghost: true, life: 1.6, kb: 240 });
   else if (w.skill === 'bleed') for (let i = 0; i < 7; i++) shot(a + (i / 6 - 0.5) * 0.7, { speed: 820, r: 6, dmg: base * 1.5, pierce: 2, bleed: { t: 4, dps: base * 2.5 } });
   else if (w.skill === 'flash') shot(a, { speed: 700, r: 8, dmg: 0, life: td / 700, boom: { radius: 280, dmg: base * 2, stun: 3, flash: true } });
@@ -1442,9 +1814,11 @@ function explode(b) {
     const dx = e.x - b.x, dy = e.y - b.y, dd = Math.hypot(dx, dy) || 1;
     if (dd > o.radius + e.r) continue;
     const kb = o.kb || 0;
-    damageEnemy(e, o.dmg, { gain: false, kx: dx / dd * kb, ky: dy / dd * kb });
+    if (o.stun && e.burT > 0) burrowOut(e, false); // 옵소닌 표지: 숨은 기생충을 끌어냄
+    if (o.stun && e.type === 'decoy') bText('가짜!', '#e08cff', 22, 0.6);
+    damageEnemy(e, o.dmg, { gain: false, kind: b.kind || 'env', kx: dx / dd * kb, ky: dy / dd * kb });
     if (o.stun) {
-      e.stun = Math.max(e.stun, o.stun); e.alpha = 1; // 숨은 적도 드러남
+      e.stun = Math.max(e.stun, o.stun); e.alpha = 1; e.mcT = 0; // 숨은 적도 드러남 (변이 '은신' 포함)
       if (e.st === 'cloak') { e.st = 'approach'; e.cloakCd = 3; }
       if (e.st === 'lurk') e.st = 'chase';
     }
@@ -1483,7 +1857,7 @@ function fire() {
       x: p.x + Math.cos(ang) * 18 + Math.cos(ang + Math.PI / 2) * off,
       y: p.y + Math.sin(ang) * 18 + Math.sin(ang + Math.PI / 2) * off,
       vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, r: w.size,
-      dmg: w.dmg * B.atk, pierce: w.pierce + (B.skin.ability === 'sharp' ? 1 : 0), life: 1.2, hit: new Set(),
+      dmg: w.dmg * B.atk, pierce: w.pierce + (B.skin.ability === 'sharp' ? 1 : 0), life: 1.2, hit: new Set(), kind: 'shot',
     });
   }
 }
@@ -1500,8 +1874,8 @@ function startDash() {
   bBurst(p.x, p.y, B.skin.color, 10, 140);
 }
 
-function enemyShoot(e, ang, speed = 230) {
-  B.eBullets.push({ x: e.x, y: e.y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed, r: 5, life: 5 });
+function enemyShoot(e, ang, speed = 230, color) {
+  B.eBullets.push({ x: e.x, y: e.y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed, r: 5, life: 5, color });
 }
 
 function hurt(fromX, fromY) {
@@ -1516,6 +1890,7 @@ function hurt(fromX, fromY) {
   if (G.hp >= maxHp() - 1) G.regenAt = Date.now(); // 가득 찬 상태에서 처음 맞으면 회복 타이머 시작
   bBurst(p.x, p.y, '#ff5d6c', 18, 200);
   for (const e of B.enemies) {
+    if (ENEMIES[e.type].static) continue;
     const d = Math.hypot(e.x - p.x, e.y - p.y) || 1;
     if (d < 120) { e.kx += (e.x - p.x) / d * 400; e.ky += (e.y - p.y) / d * 400; }
   }
@@ -1525,6 +1900,11 @@ function hurt(fromX, fromY) {
 function dropLoot(e) {
   if (e.type === 'boss') B.pickups.push({ x: e.x, y: e.y, type: 'large', life: 25 });
   else if (Math.random() < (BATTLE_DROP[e.type] || 0)) B.pickups.push({ x: e.x, y: e.y, type: 'small', life: 12 });
+  // 항원 기억: 기억한 계열(변종 제외)은 50% 확률로 ATP
+  if (e.family && G.known[e.family] && !e.drift && !e.child && Math.random() < ATP_DROP_CHANCE) {
+    const a = Math.random() * Math.PI * 2;
+    B.pickups.push({ x: e.x + Math.cos(a) * 12, y: e.y + Math.sin(a) * 12, type: 'atp', amount: atpDropAmount(B.cycle), life: 10 });
+  }
 }
 
 function updateBattle(dt) {
@@ -1539,6 +1919,7 @@ function updateBattle(dt) {
     p.dashT -= dt; p.x += p.dx * p.speed * 3.4 * dt; p.y += p.dy * p.speed * 3.4 * dt;
     B.parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.25, t: 0, color: B.skin.color, size: 6 });
   } else { p.x += mx / len * p.speed * dt; p.y += my / len * p.speed * dt; }
+  p.moving = !!(mx || my) || p.dashT > 0;
   p.dashCd = Math.max(0, p.dashCd - dt);
   if (B.skin.ability === 'shield' && !p.shield && (p.shieldT -= dt) <= 0) { p.shield = true; bBurst(p.x, p.y, '#8ab4ff', 10, 100); }
   pushOut(p, p.r);
@@ -1558,7 +1939,10 @@ function updateBattle(dt) {
     B.betweenT -= dt;
     if (B.betweenT <= 0) {
       B.queue = buildWave(B.wave);
-      bText(B.queue[0] === 'boss' ? '⚠ BOSS' : `WAVE ${B.wave + 1} / ${B.waves}`, B.queue[0] === 'boss' ? '#ff3b6b' : '#ffe066', 34, 1.3);
+      if (B.queue[0] === 'boss') {
+        bText(`⚠ ${B.bossDef.name}`, B.bossDef.color, 34, 1.6);
+        toast(`💡 ${B.bossDef.hint}`, B.bossDef.color);
+      } else bText(`WAVE ${B.wave + 1} / ${B.waves}`, '#ffe066', 34, 1.3);
     }
   } else if (B.queue.length) {
     B.spawnT -= dt;
@@ -1585,7 +1969,7 @@ function updateBattle(dt) {
         b.hit.add(e);
         const bl = Math.hypot(b.vx, b.vy) || 1, kb = b.kb || 60;
         if (b.bleed) { e.bleedDps = Math.max(e.bleedT > 0 ? e.bleedDps : 0, b.bleed.dps); e.bleedT = b.bleed.t; }
-        damageEnemy(e, b.dmg, { gain: !b.skill, kx: b.vx / bl * kb, ky: b.vy / bl * kb });
+        damageEnemy(e, b.dmg, { gain: !b.skill, kind: b.kind || 'shot', pierce: b.pierce, ghost: !!b.ghost, kx: b.vx / bl * kb, ky: b.vy / bl * kb });
         if (b.pierce-- <= 0) { b.dead = true; break; }
       }
     }
@@ -1607,6 +1991,12 @@ function updateBattle(dt) {
       if (Math.random() < dt * 8) B.parts.push({ x: e.x + (Math.random() - .5) * e.r, y: e.y, vx: 0, vy: 40, life: 0.4, t: 0, color: '#ff2e4d', size: 3 });
       damageEnemy(e, e.bleedDps * dt, null);
       if (e.dead) continue;
+    }
+    // 주기 변이: 은신(주기적으로 흐려짐) · 포자(느린 포자탄)
+    if (e.mcT !== undefined) { e.mcT += dt; e.mcloak = !B.endgame && e.mcT % 6.6 > 5; }
+    if (e.sporeT !== undefined && e.stun <= 0 && (e.sporeT -= dt) <= 0) {
+      e.sporeT = 4.5 + Math.random() * 2.5;
+      if (dist < 650 && e.alpha > 0.5) enemyShoot(e, Math.atan2(dy, dx), 140, MUTATIONS.spore.color);
     }
     if (e.stun > 0) { // 기절: 움직이지도 공격하지도 않음
       e.stun -= dt;
@@ -1636,9 +2026,14 @@ function updateBattle(dt) {
       e.fireT -= dt;
       if (e.fireT <= 0) {
         e.fireT = d.fire;
-        if (d.radial) { const off = Math.random(); for (let i = 0; i < d.radial; i++) enemyShoot(e, off + i / d.radial * Math.PI * 2, d.bulletSpeed); }
-        else if (dist < d.range + 80) enemyShoot(e, Math.atan2(dy, dx), d.bulletSpeed);
+        if (d.radial) { const off = Math.random(); for (let i = 0; i < d.radial; i++) enemyShoot(e, off + i / d.radial * Math.PI * 2, d.bulletSpeed, d.bulletColor); }
+        else if (dist < d.range + 80) enemyShoot(e, Math.atan2(dy, dx), d.bulletSpeed, d.bulletColor);
       }
+    }
+    if (d.static) { // 고정 구조물: 대신 플레이어를 밀어냄
+      const minD = e.r + playerBodyR(), qx = p.x - e.x, qy = p.y - e.y, qd = Math.hypot(qx, qy) || 0.01;
+      if (qd < minD) { p.x = e.x + qx / qd * minD; p.y = e.y + qy / qd * minD; pushOut(p, p.r); if (!d.harmless) { hurt(e.x, e.y); if (mode !== 'battle') return; } }
+      continue;
     }
     if (separateFromPlayer(e)) { // 닿음
       if (e.type === 'decoy') { e.dead = true; bBurst(e.x, e.y, '#8390ab', 10, 120); bText('가짜!', '#e08cff', 22, 0.6); continue; }
@@ -1648,6 +2043,12 @@ function updateBattle(dt) {
   }
   for (const r of B.rings) { r.t += dt; if (r.t > r.life) r.dead = true; }
   updateMarks(dt); if (mode !== 'battle') return;
+  // 독 웅덩이 (변이 '독소'): 잠깐 뒤부터 밟으면 피해
+  for (const q of B.pools) {
+    q.t += dt;
+    if (q.t > q.life) { q.dead = true; continue; }
+    if (q.t > 0.35 && Math.hypot(p.x - q.x, p.y - q.y) < q.r + p.r * 0.5) { hurt(q.x, q.y); if (mode !== 'battle') return; }
+  }
 
   // 적 총알
   for (const b of B.eBullets) {
@@ -1656,13 +2057,16 @@ function updateBattle(dt) {
     else if (Math.hypot(b.x - p.x, b.y - p.y) < b.r + p.r - 3) { b.dead = true; hurt(b.x, b.y); if (mode !== 'battle') return; }
   }
 
-  // 회복약 줍기 (가까이 가면 끌려옴)
+  // 리포좀·ATP 줍기 (가까이 가면 끌려옴. ATP는 더 멀리서 끌려옴)
   for (const it of B.pickups) {
     it.life -= dt;
     if (it.life <= 0) { it.dead = true; continue; }
-    const dx = p.x - it.x, dy = p.y - it.y, d = Math.hypot(dx, dy) || 1;
-    if (d < 100) { it.x += dx / d * 320 * dt; it.y += dy / d * 320 * dt; }
-    if (d < p.r + 14) {
+    const dx = p.x - it.x, dy = p.y - it.y, d = Math.hypot(dx, dy) || 1, pull = it.type === 'atp' ? 170 : 100;
+    if (d < pull) { it.x += dx / d * 380 * dt; it.y += dy / d * 380 * dt; }
+    if (d < p.r + 14 && it.type === 'atp') {
+      it.dead = true; G.gold += it.amount; B.atpGained += it.amount;
+      bBurst(it.x, it.y, '#ffe066', 8, 110);
+    } else if (d < p.r + 14) {
       it.dead = true; G.items[it.type]++;
       toast(`${ITEMS[it.type].icon} ${ITEMS[it.type].name} 획득! (${ITEMS[it.type].key} 키로 사용)`, ITEMS[it.type].color);
       bBurst(it.x, it.y, ITEMS[it.type].color, 12, 120);
@@ -1673,7 +2077,7 @@ function updateBattle(dt) {
   for (const q of B.parts) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.92; q.vy *= 0.92; if (q.t > q.life) q.dead = true; }
   for (const t of B.texts) { t.t += dt; if (t.t > t.life) t.dead = true; }
   shake = Math.max(0, shake - dt * 30);
-  for (const k of ['bullets', 'eBullets', 'enemies', 'parts', 'texts', 'pickups', 'rings', 'marks']) B[k] = B[k].filter(o => !o.dead);
+  for (const k of ['bullets', 'eBullets', 'enemies', 'parts', 'texts', 'pickups', 'rings', 'marks', 'pools']) B[k] = B[k].filter(o => !o.dead);
 }
 
 // ---------- 그리기 (이미지가 있으면 이미지, 없으면 기본 도형) ----------
@@ -1682,18 +2086,22 @@ function drawObstacle(b) {
     const x = toSX(b.x), yTop = toSY(b.y, b.z), topH = b.h * TILT, yBase = toSY(b.y + b.h);
     if (x > W || x + b.w < 0 || yBase < 0 || yTop > H) return;
     if (IMG.obstacle_box) { ctx.drawImage(IMG.obstacle_box, x, yTop, b.w, yBase - yTop); return; }
-    ctx.fillStyle = '#2b3554'; ctx.fillRect(x, yTop + topH, b.w, b.z);           // 앞면
-    ctx.fillStyle = '#56668f'; ctx.fillRect(x, yTop, b.w, topH);                 // 윗면
-    ctx.strokeStyle = '#7383ad'; ctx.lineWidth = 2; ctx.strokeRect(x, yTop, b.w, topH);
+    const R = B.region; // 조직 덩어리 (지역 색)
+    ctx.fillStyle = R.front; ctx.beginPath(); ctx.roundRect(x, yTop + topH * 0.5, b.w, b.z + topH * 0.5, 10); ctx.fill(); // 앞면
+    ctx.fillStyle = R.top; ctx.beginPath(); ctx.roundRect(x, yTop, b.w, topH, 14); ctx.fill();                          // 윗면
+    ctx.strokeStyle = R.line; ctx.lineWidth = 2; ctx.stroke();
   } else {
     const x = toSX(b.x), yTop = toSY(b.y, b.z), yBase = toSY(b.y), ry = b.r * TILT;
     if (x + b.r < 0 || x - b.r > W || yBase + ry < 0 || yTop - ry > H) return;
     if (IMG.obstacle_pillar) { ctx.drawImage(IMG.obstacle_pillar, x - b.r, yTop - ry, b.r * 2, yBase - yTop + ry * 2); return; }
-    ctx.fillStyle = '#2b3554';
+    const R = B.region; // 둥근 세포 기둥 (지역 색)
+    ctx.fillStyle = R.front;
     ctx.beginPath(); ctx.ellipse(x, yBase, b.r, ry, 0, 0, Math.PI); ctx.lineTo(x - b.r, yTop); ctx.lineTo(x + b.r, yTop); ctx.fill(); // 몸통
     ctx.fillRect(x - b.r, yTop, b.r * 2, yBase - yTop);
-    ctx.fillStyle = '#56668f'; ctx.beginPath(); ctx.ellipse(x, yTop, b.r, ry, 0, 0, Math.PI * 2); ctx.fill();          // 윗면
-    ctx.strokeStyle = '#7383ad'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = R.top; ctx.beginPath(); ctx.ellipse(x, yTop, b.r, ry, 0, 0, Math.PI * 2); ctx.fill();               // 윗면
+    ctx.strokeStyle = R.line; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = R.front; ctx.globalAlpha = 0.6;                                                                    // 세포핵
+    ctx.beginPath(); ctx.ellipse(x - b.r * 0.15, yTop - ry * 0.1, b.r * 0.38, ry * 0.38, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
   }
 }
 
@@ -1719,11 +2127,27 @@ function drawEnemy(e) {
     ctx.fillStyle = 'rgba(255,90,40,.3)';
     ctx.beginPath(); ctx.ellipse(gx, gy, R * k, R * k * TILT, 0, 0, Math.PI * 2); ctx.fill();
   }
-  ctx.globalAlpha = e.alpha;
-  const hidden = e.alpha < 0.5;
-  if (!sprite('enemy_' + (e.look || e.type), sx, sy, e.r * 2.4, e.r * 2.4)) {
+  // 종양의 영양 혈관: 종양까지 이어진 붉은 관
+  if (e.type === 'vessel') {
+    const t = B.enemies.find(o => o.type === 'boss' && !o.dead);
+    if (t) {
+      ctx.strokeStyle = `rgba(209,52,74,${0.35 + 0.25 * Math.sin(perfNow / 120 + e.id)})`; ctx.lineWidth = 5; ctx.setLineDash([14, 8]);
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(toSX(t.x), toSY(t.y, t.r)); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+  const va = visAlpha(e);
+  ctx.globalAlpha = va;
+  const hidden = va < 0.5;
+  if (!sprite(enemySpriteKey(e), sx, sy, e.r * 2.4, e.r * 2.4)) {
     ctx.fillStyle = e.flash > 0 ? '#fff' : e.color;
     ctx.beginPath(); ctx.arc(sx, sy, e.r, 0, Math.PI * 2); ctx.fill();
+    if (e.type === 'boss' || e.look === 'boss') { // 보스: 바깥 돌기
+      ctx.strokeStyle = e.color; ctx.lineWidth = 4;
+      for (let i = 0; i < 10; i++) {
+        const a = i / 10 * Math.PI * 2 + B.t * 0.6;
+        ctx.beginPath(); ctx.moveTo(sx + Math.cos(a) * e.r, sy + Math.sin(a) * e.r); ctx.lineTo(sx + Math.cos(a) * (e.r + 9), sy + Math.sin(a) * (e.r + 9)); ctx.stroke();
+      }
+    }
     ctx.fillStyle = '#0b0e1799'; ctx.beginPath(); ctx.arc(sx, sy, e.r * 0.45, 0, Math.PI * 2); ctx.fill();
     if (e.type === 'bomber') { // 자폭병: 머리 위 도화선 불꽃
       ctx.strokeStyle = '#2a1a10'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx, sy - e.r); ctx.lineTo(sx + 4, sy - e.r - 6); ctx.stroke();
@@ -1731,14 +2155,31 @@ function drawEnemy(e) {
       ctx.beginPath(); ctx.arc(sx + 4, sy - e.r - 7, 3, 0, Math.PI * 2); ctx.fill();
     }
   } else if (e.flash > 0) {
-    ctx.globalAlpha = 0.6 * e.alpha; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(sx, sy, e.r, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.6 * va; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(sx, sy, e.r, 0, Math.PI * 2); ctx.fill();
   }
   ctx.globalAlpha = 1;
   if (hidden) return; // 숨어 있을 때는 테두리·체력바도 감춤
-  // 변종 표시: 거대 = 붉은 테두리, 날쌘 = 하늘색 테두리
+  // 녹농균 바이오필름 보호막
+  if (e.type === 'boss' && e.filmT > 0) {
+    ctx.fillStyle = 'rgba(95,208,138,.18)'; ctx.strokeStyle = `rgba(150,255,190,${0.6 + 0.3 * Math.sin(perfNow / 90)})`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(sx, sy, e.r + 16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  // 크기 표시: 거대 = 붉은 테두리, 날쌘 = 하늘색 테두리
   if (e.variant) {
     ctx.strokeStyle = e.variant === 'big' ? '#ff5e7a' : '#5ee0ff'; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.arc(sx, sy, e.r + 3, 0, Math.PI * 2); ctx.stroke();
+  }
+  // 변이 '피막': 남은 막 수만큼 바깥 고리
+  for (let i = 0; i < (e.shell || 0); i++) {
+    ctx.strokeStyle = MUTATIONS.capsule.color; ctx.lineWidth = 2; ctx.globalAlpha = 0.8;
+    ctx.beginPath(); ctx.arc(sx, sy, e.r + 6 + i * 4, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  // 항원 기억: 변종 = 보라 점선 고리, 기억한 계열 = ATP 표시 점
+  if (e.drift && e.type !== 'decoy') {
+    ctx.strokeStyle = '#ff6bd6'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.arc(sx, sy, e.r + 5, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+  } else if (e.family && G.known[e.family] && !e.child && e.type !== 'decoy') {
+    ctx.fillStyle = '#ffe066'; ctx.beginPath(); ctx.arc(sx + e.r * 0.8, sy - e.r * 0.8, 3, 0, Math.PI * 2); ctx.fill();
   }
   // 기절: 머리 위에서 도는 별
   if (e.stun > 0) {
@@ -1757,19 +2198,43 @@ function drawEnemy(e) {
   ctx.fillRect(bx, by, bw * ratio, bh);
 }
 
+// 적 그림 키: 보스(와 보스 분신)는 보스 종류별 그림 → 공통 보스 그림 순서
+function enemySpriteKey(e) {
+  if (e.type === 'boss' || e.look === 'boss') return IMG['enemy_boss_' + e.boss] ? 'enemy_boss_' + e.boss : 'enemy_boss';
+  return 'enemy_' + (e.look || e.type);
+}
+// 화면에 보이는 투명도 (변이 '은신' 중이면 더 흐림)
+const visAlpha = e => e.alpha * (e.mcloak ? 0.2 : 1);
+
 function drawPlayer() {
   const p = B.player;
   if (p.inv > 0 && Math.floor(p.inv * 14) % 2 === 0) return;
-  const sx = toSX(p.x), sy = toSY(p.y, p.r + 4), sa = screenAngle(p.ang);
+  const sa = screenAngle(p.ang);
+  let sx = toSX(p.x), sy = toSY(p.y, p.r + 4);
+  // 스프라이트 시트 (assets/player_sheet.png)
+  if (PLAYER_SHEET.img) {
+    const gx = toSX(p.x), gy = toSY(p.y);
+    // 발밑 고리: 무기 색 (스킨을 끼면 스킨 색 테두리)
+    ctx.strokeStyle = B.color; ctx.lineWidth = 2; ctx.globalAlpha = 0.7;
+    ctx.beginPath(); ctx.ellipse(gx, gy, p.r * 1.3, p.r * 1.3 * TILT * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
+    if (G.skin !== 'basic') { ctx.strokeStyle = B.skin.color; ctx.beginPath(); ctx.ellipse(gx, gy, p.r * 1.6, p.r * 1.6 * TILT * 0.6, 0, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+    const flip = PLAYER_SHEET.mode === 'anim' && PLAYER_SHEET.flip && Math.cos(sa) < 0;
+    sy = drawSheet(sheetFrame(sa, p.moving, B.t), gx, gy, flip);
+  } else if (sprite('player_' + G.skin, sx, sy, p.r * 2.8, p.r * 2.8) || sprite('player', sx, sy, p.r * 2.8, p.r * 2.8)) {
+    // 스킨 그림: player_<스킨키> → 없으면 player
+    sprite('player_gun', sx + Math.cos(sa) * 14, sy + Math.sin(sa) * 14, 32, 14, sa);
+  } else {
+    drawPlayerShape(sx, sy, sa);
+  }
   if (p.shield) { // 철벽 보호막
     ctx.strokeStyle = `rgba(138,180,255,${0.55 + 0.3 * Math.sin(perfNow / 200)})`; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.arc(sx, sy, p.r * 1.75, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(sx, sy, PLAYER_SHEET.img ? PLAYER_SHEET.height * 0.55 : p.r * 1.75, 0, Math.PI * 2); ctx.stroke();
   }
-  // 스킨 그림: player_<스킨키> → 없으면 player → 없으면 기본 도형(스킨 색)
-  if (sprite('player_' + G.skin, sx, sy, p.r * 2.8, p.r * 2.8) || sprite('player', sx, sy, p.r * 2.8, p.r * 2.8)) {
-    sprite('player_gun', sx + Math.cos(sa) * 14, sy + Math.sin(sa) * 14, 32, 14, sa);
-    return;
-  }
+}
+// 그림이 하나도 없을 때의 기본 도형
+function drawPlayerShape(sx, sy, sa) {
+  const p = B.player;
   const sk = B.skin;
   ctx.save(); ctx.translate(sx, sy); ctx.rotate(sa);
   ctx.fillStyle = '#c9d4ee'; ctx.fillRect(4, -4, 18, 8); ctx.restore();
@@ -1781,6 +2246,14 @@ function drawPlayer() {
 
 function drawPickup(it) {
   if (it.life < 3 && Math.floor(it.life * 8) % 2 === 0) return;
+  if (it.type === 'atp') {
+    const x = toSX(it.x), y = toSY(it.y, 12 + Math.sin(perfNow / 160 + it.x) * 3);
+    if (sprite('item_atp', x, y, 18, 18)) return;
+    ctx.fillStyle = '#ffe066'; ctx.shadowColor = '#ffe066'; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.moveTo(x + 2, y - 8); ctx.lineTo(x - 5, y + 1); ctx.lineTo(x, y + 1); ctx.lineTo(x - 2, y + 8); ctx.lineTo(x + 5, y - 1); ctx.lineTo(x, y - 1); ctx.closePath(); ctx.fill();
+    ctx.shadowBlur = 0;
+    return;
+  }
   drawHealIcon(toSX(it.x), toSY(it.y, 14 + Math.sin(perfNow / 200) * 3), it.type === 'large' ? 13 : 10, it.type, perfNow / 1000);
 }
 
@@ -1792,7 +2265,11 @@ function drawMinimap() {
     if (b.kind === 'box') ctx.fillRect(x0 + b.x * k, y0 + b.y * k, b.w * k, b.h * k);
     else { ctx.beginPath(); ctx.arc(x0 + b.x * k, y0 + b.y * k, b.r * k, 0, Math.PI * 2); ctx.fill(); }
   }
-  for (const e of B.enemies) { if (e.alpha < 0.5) continue; ctx.fillStyle = e.type === 'boss' ? '#ff3b6b' : e.color; ctx.fillRect(x0 + e.x * k - 1.5, y0 + e.y * k - 1.5, 3, 3); }
+  for (const e of B.enemies) {
+    if (visAlpha(e) < 0.5) continue;
+    const s = e.type === 'boss' ? 6 : 3;
+    ctx.fillStyle = e.color; ctx.fillRect(x0 + e.x * k - s / 2, y0 + e.y * k - s / 2, s, s);
+  }
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x0 + B.player.x * k, y0 + B.player.y * k, 3, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = '#8ab4ff88'; ctx.lineWidth = 1;
   ctx.strokeRect(x0 + (B.cam.x - W / 2) * k, y0 + (B.cam.y - H / TILT / 2) * k, W * k, H / TILT * k);
@@ -1838,11 +2315,19 @@ function renderBattle() {
     ctx.fillStyle = 'rgba(255,60,40,.32)';
     ctx.beginPath(); ctx.ellipse(gx, gy, m.r * k, m.r * k * TILT, 0, 0, Math.PI * 2); ctx.fill();
   }
+  // 독 웅덩이 (변이 '독소')
+  for (const q of B.pools) {
+    const fade = Math.min(1, (q.life - q.t) * 2), on = q.t > 0.35;
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = on ? 'rgba(120,230,80,.28)' : 'rgba(120,230,80,.12)'; ctx.strokeStyle = 'rgba(160,255,110,.7)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(toSX(q.x), toSY(q.y), q.r, q.r * TILT, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
 
   // 바닥 그림자
   ctx.fillStyle = 'rgba(0,0,0,.35)';
   const shadow = (x, y, r) => { ctx.beginPath(); ctx.ellipse(toSX(x), toSY(y), r, r * TILT * 0.5, 0, 0, Math.PI * 2); ctx.fill(); };
-  for (const e of B.enemies) if (e.alpha >= 0.5) shadow(e.x, e.y, e.r);
+  for (const e of B.enemies) if (visAlpha(e) >= 0.5) shadow(e.x, e.y, e.r);
   for (const it of B.pickups) shadow(it.x, it.y, 8);
   shadow(p.x, p.y, p.r);
 
@@ -1857,7 +2342,7 @@ function renderBattle() {
   // 총알 (공중 높이 14)
   for (const b of B.eBullets) {
     const sx = toSX(b.x), sy = toSY(b.y, 14);
-    if (!sprite('enemy_bullet', sx, sy, b.r * 2.6, b.r * 2.6)) { ctx.fillStyle = '#ff8fa3'; ctx.beginPath(); ctx.arc(sx, sy, b.r, 0, Math.PI * 2); ctx.fill(); }
+    if (!sprite('enemy_bullet', sx, sy, b.r * 2.6, b.r * 2.6)) { ctx.fillStyle = b.color || '#ff8fa3'; ctx.beginPath(); ctx.arc(sx, sy, b.r, 0, Math.PI * 2); ctx.fill(); }
   }
   for (const b of B.bullets) {
     const sx = toSX(b.x), sy = toSY(b.y, 14), col = b.color || B.color;
@@ -1879,6 +2364,13 @@ function renderBattle() {
   }
   ctx.globalAlpha = 1;
   ctx.restore();
+  // 재감염 주기가 오를수록 화면 가장자리가 붉게 (염증)
+  if (B.cycle > 1) {
+    const a = Math.min(0.45, (B.cycle - 1) * 0.12);
+    const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+    vg.addColorStop(0, 'rgba(255,40,60,0)'); vg.addColorStop(1, `rgba(255,40,60,${a})`);
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  }
 
   for (const t of B.texts) {
     const k = t.t / t.life, pop = 1 + Math.max(0, 0.3 - t.t) * 1.5;
@@ -1896,7 +2388,7 @@ function renderBattle() {
   ctx.font = '12px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = '#8390ab';
   ctx.fillText(regenText(), 20, 40);
   ctx.font = 'bold 16px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = '#e8ecf5';
-  ctx.fillText(`STAGE ${B.stage} · WAVE ${Math.min(B.wave + 1, B.waves)}/${B.waves}`, 18, 60);
+  ctx.fillText(`STAGE ${B.stage} · ${stageLabel(B.stage)} · WAVE ${Math.min(B.wave + 1, B.waves)}/${B.waves}`, 18, 60);
   ctx.font = '14px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = B.color;
   ctx.fillText(`${B.weapon.name} · 공격력 x${B.atk.toFixed(2)} · 이동 ${Math.round(p.speed)} · 남은 적 ${B.enemies.length + B.queue.length}`, 18, 82);
   { // 스킨 · 능력 상태
@@ -1907,6 +2399,12 @@ function renderBattle() {
     else if (sk.abilityDesc) st = sk.abilityDesc;
     ctx.font = '12px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = sk.color;
     ctx.fillText(`👕 ${sk.name}${st ? ' · ' + st : ''}`, 18, 102);
+    ctx.fillStyle = '#ffe066';
+    ctx.fillText(`${GOLD_ICON} 이번 전투 +${B.atpGained} ${CUR}`, 18, 120);
+    if (G.mutations.length) {
+      ctx.fillStyle = '#ff8fa3';
+      ctx.fillText(`변이: ${G.mutations.map(k => MUTATIONS[k].icon + MUTATIONS[k].name).join(' · ')}`, 18, 138);
+    }
   }
 
   // HUD: 회복약 슬롯 (키 또는 클릭으로 사용)
@@ -1964,10 +2462,21 @@ function renderBattle() {
 
   const boss = B.enemies.find(e => e.type === 'boss');
   if (boss) {
-    const bw = Math.min(420, W - 420);
+    const bw = Math.min(420, W - 420), bd = BOSSES[boss.boss];
     if (bw > 80) {
-      ctx.fillStyle = '#000a'; ctx.fillRect(W / 2 - bw / 2, 20, bw, 10);
-      ctx.fillStyle = '#ff3b6b'; ctx.fillRect(W / 2 - bw / 2, 20, bw * boss.hp / boss.maxHp, 10);
+      ctx.fillStyle = '#000a'; ctx.fillRect(W / 2 - bw / 2, 26, bw, 10);
+      ctx.fillStyle = bd.color; ctx.fillRect(W / 2 - bw / 2, 26, bw * Math.max(0, boss.hp) / boss.maxHp, 10);
+      // 보스 이름 + 기믹 상태
+      let st = '';
+      if (boss.filmT > 0) st = '🛡 바이오필름';
+      else if (boss.burT > 0) st = '세포 속에 숨음 (무적)';
+      else if (bd.gimmick === 'vessels' && !boss.cut) st = `혈관 ${B.enemies.filter(o => o.type === 'vessel' && !o.dead).length}개 · 재생 중`;
+      else if (bd.gimmick === 'resist') {
+        const [k, r] = Object.entries(boss.res).sort((a, b) => b[1] - a[1])[0] || ['', 0];
+        if (r > 0.05) st = `내성: ${k === 'shot' ? '일반탄' : k === 'bleed' ? '지속 피해' : k === 'env' ? '폭발' : SKILLS[k.slice(6)]?.name || k} ${Math.round(r * 100)}%`;
+      }
+      ctx.font = 'bold 13px system-ui, "Malgun Gothic", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillStyle = bd.color; ctx.fillText(`${bd.name}${st ? '  ·  ' + st : ''}`, W / 2, 22);
     }
   }
   if (B.paused && !B.menu) {
@@ -1981,21 +2490,52 @@ function renderBattle() {
 function endBattle(win) {
   mode = 'result';
   let reward;
+  const lines = [];
   if (win) {
     reward = 10 + B.stage * 3 + (isBossStage(B.stage) ? 12 : 0);
+    if (B.bossDef) { // 보스 처치 → 기억 세포 + 항원 기억
+      const mem = memoryReward(B.cycle), fam = B.bossDef.family;
+      G.memory += mem;
+      lines.push(`🧬 기억 세포 <b>+${mem}</b> (상점에서 영구 강화)`);
+      if (fam) {
+        if (G.drift[fam]) lines.push(`<span style="color:${FAMILIES[fam].color}">${FAMILIES[fam].name}</span> 변종을 다시 기억했습니다!`);
+        else if (!G.known[fam]) lines.push(`<span style="color:${FAMILIES[fam].color}">${FAMILIES[fam].name}</span>을 기억했습니다 · 이제 ${GOLD_ICON}${CUR}를 떨굽니다`);
+        G.known[fam] = true; G.drift[fam] = false;
+      }
+    }
     G.stage++;
+    if ((G.stage - 1) % CYCLE_LEN === 0) lines.push(...startNewCycle());
   } else {
     reward = 5;
   }
   G.drops += reward;
   save();
+  const atp = B.atpGained ? `<br>${GOLD_ICON} 항원 기억 ATP <b>+${B.atpGained}</b>` : '';
   showOverlay(
     win ? 'VICTORY' : 'DEFEAT',
-    win ? `STAGE ${B.stage} 클리어!<br>보상: 코어 <b>+${reward}</b>`
-        : `STAGE ${B.stage} 실패 (WAVE ${B.wave + 1})<br>위로 보상: 코어 <b>+${reward}</b><br><span style="opacity:.7">체력이 바닥났습니다. 회복약을 쓰거나 자연 회복(1분에 ½)을 기다린 뒤,<br>합성실에서 더 강해져서 다시 도전하세요</span>`,
+    win ? `STAGE ${B.stage} 클리어!<br>보상: 과립 <b>+${reward}</b>${atp}${lines.length ? '<br>' + lines.join('<br>') : ''}`
+        : `STAGE ${B.stage} 실패 (WAVE ${B.wave + 1})<br>위로 보상: 과립 <b>+${reward}</b>${atp}<br><span style="opacity:.7">체력이 바닥났습니다. 리포좀을 쓰거나 자연 회복을 기다린 뒤,<br>합성실에서 더 강해져서 다시 도전하세요</span>`,
     '메인으로', () => setScreen('hub'),
     win ? '#5ef0c0' : '#ff5e7a'
   );
+}
+
+// 새 주기(재감염) 시작: 변이 하나 추가 + 기억한 계열 일부가 변종으로. 결과 안내 문장들을 돌려줌
+function startNewCycle() {
+  const cycle = cycleOf(G.stage), out = [`<b style="color:#ff8fa3">⚠ ${cycle}주기 시작 · 재감염!</b> 병원균이 더 단단해졌습니다`];
+  const left = Object.keys(MUTATIONS).filter(k => !G.mutations.includes(k));
+  if (left.length) {
+    const k = left[Math.floor(Math.random() * left.length)], m = MUTATIONS[k];
+    G.mutations.push(k);
+    out.push(`새 변이 <b style="color:${m.color}">${m.icon} ${m.name}</b> · ${m.desc}`);
+  }
+  for (const f of Object.keys(G.known)) {
+    if (G.known[f] && Math.random() < DRIFT_CHANCE) {
+      G.drift[f] = true;
+      out.push(`<span style="color:${FAMILIES[f].color}">${FAMILIES[f].name}</span>이 변종이 되어 기억을 피합니다 (ATP 없음 · 보스를 다시 잡으면 갱신)`);
+    }
+  }
+  return out;
 }
 
 // ===================================================================
@@ -2013,42 +2553,64 @@ function showOverlay(title, body, btn, action, color = '#8ab4ff', btn2 = '', act
 $('ovBtn').addEventListener('click', () => { $('overlay').classList.add('hidden'); ovAction && ovAction(); });
 $('ovBtn2').addEventListener('click', () => { $('overlay').classList.add('hidden'); ovAction2 && ovAction2(); });
 
-// 화면 전환: hub(메인) | merge(합성실) | battle(전투)
+// 화면 전환: hub(메인) | merge(합성실) | shop(상점) | battle(전투)
 function setScreen(next) {
   mode = next;
-  const showNav = next === 'hub' || next === 'merge';
+  const showNav = next === 'hub' || next === 'merge' || next === 'shop';
   $('nav').classList.toggle('hidden', !showNav);
   $('resetBtn').classList.toggle('hidden', next !== 'hub');
   $('healToggle').classList.toggle('hidden', next !== 'hub');
+  $('shop').classList.toggle('hidden', next !== 'shop');
   if (next !== 'hub') { $('healMenu').classList.add('hidden'); $('healToggle').classList.remove('open'); }
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.go === next));
   if (next === 'merge') dropCd = 0.3;
+  if (next === 'shop') shopKey = '';
 }
 
 document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click', () => {
   if (b.dataset.go === 'battle') startBattle(); else setScreen(b.dataset.go);
 }));
-// 메인 화면 회복 아이템 메뉴
+// 메인 화면 리포좀 메뉴 (사용만. 구매는 상점)
 let healUiKey = '';
 function updateHealUI() {
   const max = maxHp();
-  const key = [G.items.small, G.items.large, G.hp, max, G.gold, G.skin, G.skins.length].join();
+  const key = [G.items.small, G.items.large, G.hp, max].join();
   if (key === healUiKey) return;
   healUiKey = key;
-  $('healCount').textContent = `${G.items.small + G.items.large} · ${GOLD_ICON} ${G.gold}`;
-  $('healMenu').innerHTML = `<div class="hm-gold">${GOLD_ICON} 보유 골드 <b>${G.gold.toLocaleString()}</b>
-      <span>합성실에서 코어를 우클릭하면 팔 수 있어요</span></div>` +
+  $('healCount').textContent = `x${G.items.small + G.items.large}`;
+  $('healMenu').innerHTML = `<div class="hm-gold">💊 리포좀 <span>몸 밖에서 넣어 주는 약물 캡슐 · 구매는 🧬 상점 → 보급품</span></div>` +
     Object.entries(ITEMS).map(([type, it]) => `
     <div class="hm-row">
       <span class="hm-icon">${it.icon}</span>
       <div class="hm-info"><b>${it.name}</b> x${G.items[type]}<br>체력 +${it.heal}</div>
-      <button class="buy" data-buy="${type}" ${G.gold < it.price ? 'disabled' : ''}>구매 ${GOLD_ICON}${it.price}</button>
       <button data-use="${type}" ${!G.items[type] || G.hp >= max ? 'disabled' : ''}>사용</button>
+    </div>`).join('');
+}
+
+// ---------- 상점 화면 ----------
+let shopTab = 'supply', shopKey = '';
+function updateShopUI() {
+  if (mode !== 'shop') return;
+  const key = [shopTab, G.gold, G.memory, JSON.stringify(G.upg), G.items.small, G.items.large, G.skin, G.skins.length, G.hp].join();
+  if (key === shopKey) return;
+  shopKey = key;
+  $('shAtp').textContent = `${GOLD_ICON} ${G.gold.toLocaleString()} ${CUR}`;
+  $('shMem').textContent = `🧬 기억 세포 ${G.memory}`;
+  document.querySelectorAll('.sh-tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === shopTab));
+  $('shBody').innerHTML = shopTab === 'supply' ? shopSupplyHTML() : shopMemoryHTML();
+}
+function shopSupplyHTML() {
+  return `<div class="sh-note">${GOLD_ICON} ATP는 합성실에서 과립을 <b>우클릭으로 분해</b>하거나, 기억한 병원균을 처치하면 얻어요.</div>` +
+    `<div class="hm-title">💊 리포좀</div>` +
+    Object.entries(ITEMS).map(([type, it]) => `
+    <div class="hm-row">
+      <span class="hm-icon">${it.icon}</span>
+      <div class="hm-info"><b>${it.name}</b> x${G.items[type]}<br>체력 +${it.heal} · 전투 중 [${it.key}]</div>
+      <button class="buy" data-buy="${type}" ${G.gold < it.price ? 'disabled' : ''}>구매 ${GOLD_ICON}${it.price}</button>
     </div>`).join('') +
     `<div class="hm-title">👕 주인공 스킨</div>` +
     Object.entries(SKINS).map(([key, s]) => {
       const owned = G.skins.includes(key), on = G.skin === key;
-      const stat = [s.speed && `이동 x${s.speed}`, s.hp && `체력 ${s.hp > 0 ? '+' : ''}${s.hp}`, s.atk && `공격 x${s.atk}`, s.rate && `연사 x${(1 / s.rate).toFixed(2)}`].filter(Boolean).join(' · ');
       const btn = on ? `<button disabled>장착 중</button>`
         : owned ? `<button data-equip="${key}">장착</button>`
         : `<button class="buy" data-skin="${key}" ${G.gold < s.price ? 'disabled' : ''}>구매 ${GOLD_ICON}${s.price}</button>`;
@@ -2058,12 +2620,60 @@ function updateHealUI() {
         ${btn}</div>`;
     }).join('');
 }
+function shopMemoryHTML() {
+  const cyc = cycleOf(G.stage);
+  return `<div class="sh-note">🧬 기억 세포는 <b>보스를 물리치면</b> 얻어요 (지금 주기 보스 1마리당 +${memoryReward(cyc)}). 강화는 영구적이에요.</div>` +
+    Object.entries(UPGRADES).map(([k, u]) => {
+      const lv = upg(k), maxed = lv >= u.max, cost = u.cost(lv);
+      return `<div class="hm-row">
+        <span class="hm-icon">${u.icon}</span>
+        <div class="hm-info"><b>${u.name}</b> <span class="hm-lv">Lv ${lv} / ${u.max}</span><br>${u.desc}</div>
+        <button class="mem" data-upg="${k}" ${maxed || G.memory < cost ? 'disabled' : ''}>${maxed ? '최대' : `강화 🧬${cost}`}</button>
+      </div>`;
+    }).join('') +
+    `<div class="hm-title">🦠 항원 기억</div>
+     <div class="sh-note">계열 보스를 물리치면 기억합니다. 기억한 계열의 적은 처치 시 <b>${Math.round(ATP_DROP_CHANCE * 100)}%</b> 확률로 ${GOLD_ICON}ATP를 떨궈요.
+     새 주기마다 기억한 계열이 <b>변종</b>이 될 수 있어요 (보라 점선 테두리 · ATP 없음).</div>` +
+    Object.entries(FAMILIES).map(([f, fam]) => {
+      const tag = !G.known[f] ? `<span class="fam-tag" style="background:#1e2638;color:#5d6883">미확인</span>`
+        : G.drift[f] ? `<span class="fam-tag" style="background:#3a1838;color:#ff6bd6">변종 출현</span>`
+        : `<span class="fam-tag" style="background:#2e2a10;color:#ffe066">기억됨 ⚡</span>`;
+      const boss = Object.values(BOSSES).find(b => b.family === f);
+      return `<div class="hm-row">
+        <span class="hm-swatch" style="background:${fam.color}"></span>
+        <div class="hm-info"><b style="color:${fam.color}">${fam.name}</b><br>${familyMembers(f).join(' · ')} · 보스: ${boss ? boss.name : '-'}</div>
+        ${tag}</div>`;
+    }).join('') +
+    `<div class="hm-title">☣ 현재 변이 <span style="font-weight:400;color:#8390ab;font-size:11px">(2주기부터 주기마다 하나씩)</span></div>` +
+    (G.mutations.length ? G.mutations.map(k => { const m = MUTATIONS[k]; return `<div class="hm-row">
+        <span class="hm-icon" style="color:${m.color}">${m.icon}</span>
+        <div class="hm-info"><b style="color:${m.color}">${m.name}</b><br>${m.desc}</div></div>`; }).join('')
+      : `<div class="sh-note">아직 변이가 없습니다. ${CYCLE_LEN}스테이지(1주기)를 넘기면 시작돼요.</div>`);
+}
+function buyUpgrade(k) {
+  const u = UPGRADES[k], lv = upg(k);
+  if (!u || lv >= u.max) return;
+  const cost = u.cost(lv);
+  if (G.memory < cost) { toast(`🧬 기억 세포가 부족합니다 (${cost} 필요) · 보스를 물리치세요`, '#ff5e7a'); return; }
+  G.memory -= cost; G.upg[k] = lv + 1;
+  toast(`${u.icon} ${u.name} Lv ${lv + 1}!`, '#c9a8ff');
+  save();
+}
+$('shop').addEventListener('click', e => {
+  const ds = e.target.dataset || {};
+  if (ds.tab) shopTab = ds.tab;
+  if (ds.buy) buyItem(ds.buy);
+  if (ds.skin) buySkin(ds.skin);
+  if (ds.equip) equipSkin(ds.equip);
+  if (ds.upg) buyUpgrade(ds.upg);
+  shopKey = '';
+});
 
 // 스킨 구매 / 장착
 function buySkin(key) {
   const s = SKINS[key];
   if (!s || G.skins.includes(key)) return;
-  if (G.gold < s.price) { toast(`${GOLD_ICON} 골드가 부족합니다 (${s.price} 필요)`, '#ff5e7a'); return; }
+  if (G.gold < s.price) { toast(`${GOLD_ICON} ATP가 부족합니다 (${s.price} 필요)`, '#ff5e7a'); return; }
   G.gold -= s.price; G.skins.push(key);
   toast(`👕 ${s.name} 스킨 구매!`, s.color);
   equipSkin(key);
@@ -2084,9 +2694,6 @@ $('healToggle').addEventListener('click', () => {
 $('healMenu').addEventListener('click', e => {
   const ds = e.target.dataset || {};
   if (ds.use) { useItem(ds.use); healUiKey = ''; }
-  if (ds.buy) { buyItem(ds.buy); healUiKey = ''; }
-  if (ds.skin) { buySkin(ds.skin); healUiKey = ''; }
-  if (ds.equip) { equipSkin(ds.equip); healUiKey = ''; }
 });
 
 $('resetBtn').addEventListener('click', () => {
@@ -2098,14 +2705,13 @@ function init() {
   const saved = load();
   G = saved || newProgress();
   showOverlay('CORE FORGE',
-    `<b>합성실</b> 클릭으로 코어를 떨어뜨리고, 같은 단계끼리 부딪혀 합성하세요<br>
-     가장 높은 코어가 <b>무기</b>, 전체 코어 가치가 <b>전투력</b>이 됩니다<br>
-     빨간 선 위에 오래 머문 코어는 소실되니 주의!<br>
-     필요 없는 코어는 <b>우클릭으로 팔아 💰골드</b>로 · 메인화면 상점에서 회복약 구매<br>
-     체력은 전투가 끝나도 유지 · 1분에 ½ 자동 회복 · 회복약은 전투 드롭 / 5단계+ 합성 보상<br>
-     준비되면 <b>전투 도전</b> · WASD 이동 · 클릭 사격, 꾹 누르면 연사<br>
-     공격하면 <b>특수스킬</b> 게이지가 차오름 · 가득 차면 아이콘 클릭 / R · Esc 메뉴<br>
-     승리하면 다음 스테이지와 코어 보상 · 5스테이지마다 보스`,
+    `당신은 몸속 병원균과 싸우는 <b>호중구</b>(백혈구)입니다<br>
+     <b>합성실(골수)</b>에서 과립을 떨어뜨리고, 같은 단계끼리 부딪혀 합성하세요<br>
+     가장 높은 과립이 <b>무기(면역 물질)</b>, 전체 과립 가치가 <b>전투력</b>이 됩니다 · 빨간 선 위에 오래 머물면 소실!<br>
+     필요 없는 과립은 <b>우클릭으로 분해해 ⚡ATP</b>로 · <b>🧬 상점</b>에서 리포좀·스킨 구매<br>
+     보스를 물리치면 <b>🧬 기억 세포</b>(영구 강화) · 기억한 병원균은 50% 확률로 ⚡ATP를 떨굼<br>
+     피부 상처 → 폐 → 혈관 → 장 → 골수, 25스테이지마다 <b>재감염</b>: 병원균이 변이하며 끝없이 이어집니다<br>
+     WASD 이동 · 클릭 사격(꾹 = 연사) · R 특수스킬 · Q/E 리포좀 · Esc 메뉴`,
     saved ? `이어하기 (STAGE ${saved.stage})` : '시작하기', () => setScreen('hub'));
 }
 
@@ -2130,7 +2736,8 @@ function loop(now) {
     else if (mode === 'title') { renderHub(); }
     else if (mode === 'battle') { if (!B.paused) updateBattle(dt); if (B) renderBattle(); }
     else if (mode === 'result') { renderBattle(); }
-    if (mode !== 'title') { regenTick(); updateHealUI(); }
+    // 상점은 DOM 패널이 화면을 덮음 (배경은 격자만)
+    if (mode !== 'title') { regenTick(); updateHealUI(); updateShopUI(); }
     drawToasts(dt);
   } catch (err) { console.error(err); }
 }
