@@ -280,19 +280,19 @@ const stageLabel = s => `${cycleOf(s)}주기 · ${regionOf(s).name} ${regionStep
 // patterns = 쓰는 공격(BOSS_PATTERNS), summon = 부하 소환 때 부르는 적, gimmick = 고유 기믹, family = 처치 시 기억하는 계열
 const BOSSES = {
   staph:    { name: '포도알균 군체',     color: '#ffb347', r: 54, hpMul: 1,    family: 'staph',  gimmick: 'shed',
-              patterns: ['radial', 'fan', 'charge', 'summon'], summon: ['grunt', 'bomber'], hint: '맞을수록 알갱이가 떨어져 나와 달려듭니다 · 산화 폭발로 한꺼번에!' },
+              patterns: ['radial', 'fan', 'charge', 'summon', 'leap', 'homing'], summon: ['grunt', 'bomber'], hint: '맞을수록 알갱이가 떨어져 나와 달려듭니다 · 산화 폭발로 한꺼번에!' },
   pseudo:   { name: '녹농균 바이오필름', color: '#5fd08a', r: 54, hpMul: 1.1,  family: 'pseudo', gimmick: 'film',
-              patterns: ['radial', 'spiral', 'rain', 'summon'], summon: ['sniper', 'shooter'], hint: '보호막을 두르면 일반탄이 막힙니다 · 관통 공격으로 뚫으세요' },
+              patterns: ['radial', 'spiral', 'rain', 'summon', 'homing', 'sweep', 'pull'], summon: ['sniper', 'shooter'], hint: '보호막을 두르면 일반탄이 막힙니다 · 관통 공격으로 뚫으세요' },
   virus:    { name: '변이 바이러스 군주', color: '#e08cff', r: 50, hpMul: 1,    family: 'virus',  gimmick: 'clone',
-              patterns: ['fan', 'spiral', 'ring', 'charge'], summon: ['trickster', 'ambusher'], hint: '분신과 섞여 자리를 바꿉니다 · 옵소닌 표지로 진짜를 찾으세요' },
+              patterns: ['fan', 'spiral', 'ring', 'charge', 'sweep', 'pull'], summon: ['trickster', 'ambusher'], hint: '분신과 섞여 자리를 바꿉니다 · 옵소닌 표지로 진짜를 찾으세요' },
   super:    { name: '슈퍼박테리아',      color: '#ff4f4f', r: 56, hpMul: 1.15, family: 'super',  gimmick: 'resist',
-              patterns: ['radial', 'fan', 'charge', 'summon', 'spiral', 'rain', 'ring'], summon: ['tank', 'runner'], hint: '같은 공격을 계속 맞으면 내성이 생깁니다 · 스킬을 섞어 쓰세요' },
+              patterns: ['radial', 'fan', 'charge', 'summon', 'spiral', 'rain', 'ring', 'leap', 'pull', 'homing', 'sweep'], summon: ['tank', 'runner'], hint: '같은 공격을 계속 맞으면 내성이 생깁니다 · 스킬을 섞어 쓰세요' },
   tumor:    { name: '종양',              color: '#c0587a', r: 62, hpMul: 1.3,  family: null,     gimmick: 'vessels',
-              patterns: ['radial', 'spiral', 'ring', 'rain'], summon: [], hint: '영양 혈관이 살아 있는 동안 재생합니다 · 혈관부터 끊으세요' },
+              patterns: ['radial', 'spiral', 'ring', 'rain', 'pull', 'sweep'], summon: [], hint: '영양 혈관이 살아 있는 동안 재생합니다 · 혈관부터 끊으세요' },
   fungus:   { name: '곰팡이 군락',       color: '#9bd45a', r: 56, hpMul: 1.1,  family: null,     gimmick: 'colony',
-              patterns: ['radial', 'fan', 'rain'], summon: [], hint: '주변에 포자낭을 심습니다 · 커지기 전에 부수세요' },
+              patterns: ['radial', 'fan', 'rain', 'homing', 'leap'], summon: [], hint: '주변에 포자낭을 심습니다 · 커지기 전에 부수세요' },
   parasite: { name: '기생충',            color: '#d8c27a', r: 58, hpMul: 1.2,  family: null,     gimmick: 'burrow',
-              patterns: ['charge', 'fan', 'ring'], summon: [], hint: '세포 속으로 숨어 다가옵니다 · 옵소닌 표지로 끌어내세요' },
+              patterns: ['charge', 'fan', 'ring', 'leap', 'pull'], summon: [], hint: '세포 속으로 숨어 다가옵니다 · 옵소닌 표지로 끌어내세요' },
 };
 const CYCLE1_BOSSES = ['staph', 'pseudo', 'virus', 'super', 'tumor'];          // 1주기: 지역 순서대로
 const BOSS_POOL = ['staph', 'pseudo', 'virus', 'super', 'fungus', 'parasite']; // 2주기부터: 이 중 무작위 (주기 마지막은 항상 종양)
@@ -348,8 +348,16 @@ function hpMult(stage) {
   return m;
 }
 // 보스 체력: 그 스테이지 난이도(일반 적 체력 곡선)보다 이 배율만큼 더 단단함
-const BOSS_HP_MULT = 1.8;
+const BOSS_HP_MULT = 3.0;
 const bossHpMult = stage => hpMult(stage) * BOSS_HP_MULT;
+// 멀리서 쏘기 방지: 보스와 이 거리(px) 안에서 쏘면 피해 100%, 멀어질수록 줄어 BOSS_FAR_DIST 이상이면 BOSS_FAR_DMG 배만 들어감
+const BOSS_NEAR_DIST = 380, BOSS_FAR_DIST = 760, BOSS_FAR_DMG = 0.35;
+const bossRangeFactor = e => {
+  const d = Math.hypot(B.player.x - e.x, B.player.y - e.y);
+  const k = Math.max(0, Math.min(1, (d - BOSS_NEAR_DIST) / (BOSS_FAR_DIST - BOSS_NEAR_DIST)));
+  return 1 - k * (1 - BOSS_FAR_DMG);
+};
+const BOSS_FAR_TIME = 2.5; // 플레이어가 이 시간(초) 넘게 멀리 있으면 보스가 거리를 좁히는 패턴(도약·흡입·돌진)을 씀
 // 공격 범위: 적 탄 크기, 근접 적이 닿았다고 보는 여유 거리
 const ENEMY_BULLET_R = 6.5, BOSS_BULLET_R = 9, BOSS_BULLET_LIFE = 6.5;
 const ENEMY_REACH = 10;
@@ -395,7 +403,16 @@ const BOSS_PATTERNS = {
   spiral: { name: '나선탄',    icon: '֍', warn: 0.4, count: 34, every: 0.07 },
   rain:   { name: '포격',      icon: '◎', warn: 0.3, count: 1,  every: 1.3 },
   ring:   { name: '틈새 고리',  icon: '◌', warn: 0.5, count: 3,  every: 0.75 },
+  leap:   { name: '도약 강타',  icon: '⤓', warn: 0.3, count: 1,  every: 1.3 },  // 플레이어 자리에 표시 → 그 자리로 뛰어내려 충격파
+  pull:   { name: '흡입',      icon: '◉', warn: 0.5, count: 18, every: 0.1 },  // 플레이어를 끌어당기며 나선탄
+  homing: { name: '유도탄',    icon: '➹', warn: 0.4, count: 2,  every: 0.7 },  // 잠시 플레이어를 따라오는 탄
+  sweep:  { name: '탄막 휩쓸기', icon: '≋', warn: 0.5, count: 22, every: 0.07 }, // 탄막 줄기가 부채꼴로 휩쓸고 지나감
 };
+// 플레이어가 움직이는 방향을 미리 보고 쏘는 각도 (조준 사격하는 적·보스용)
+function leadAngle(e, speed, k = 0.8) {
+  const p = B.player, t = Math.hypot(p.x - e.x, p.y - e.y) / speed * k;
+  return Math.atan2(p.y + (p.vy || 0) * t - e.y, p.x + (p.vx || 0) * t - e.x);
+}
 
 // 주인공 스킨 (상점에서 ATP로 구매 → 장착). 비어 있는 값은 기본(1배, 0)
 // speed·atk·rate 는 배율(rate 는 발사 간격이라 클수록 느림), hp 는 최대 체력 가감
@@ -1846,7 +1863,7 @@ const AI = {
     if (e.coverT <= 0) { e.coverT = 3; findCover(e); }
     if (B.endgame) { // 남은 적이 적으면 숨지 않고 직접 사냥하러 옴
       e.st = 'hunt'; e.fireT -= dt;
-      if (e.los && dist < d.range && e.fireT <= 0) { enemyShoot(e, Math.atan2(dy, dx), d.bulletSpeed); e.fireT = 1.2; }
+      if (e.los && dist < d.range && e.fireT <= 0) { enemyShoot(e, leadAngle(e, d.bulletSpeed), d.bulletSpeed); e.fireT = 1.2; }
       if (dist > 260 || !e.los) return [dx / dist, dy / dist, 1.2];
       return [-dy / dist * e.slideDir, dx / dist * e.slideDir, 0.8];
     }
@@ -1854,7 +1871,7 @@ const AI = {
     if (e.st === 'peek') {
       if (e.los && dist < d.range) {
         e.aimT -= dt;
-        if (e.aimT <= 0) { enemyShoot(e, Math.atan2(dy, dx), d.bulletSpeed); e.aimT = 0.28; if (--e.shots <= 0) { e.st = 'back'; e.coverT = Math.min(e.coverT, 0.6); } }
+        if (e.aimT <= 0) { enemyShoot(e, leadAngle(e, d.bulletSpeed), d.bulletSpeed); e.aimT = 0.28; if (--e.shots <= 0) { e.st = 'back'; e.coverT = Math.min(e.coverT, 0.6); } }
         return [0, 0, 0];
       }
       e.stT -= dt; if (e.stT <= 0) e.st = 'back';
@@ -1862,7 +1879,7 @@ const AI = {
     }
     if (!e.cover) { // 숨을 곳이 없으면 거리를 두고 빙빙 돌며 사격
       e.fireT -= dt;
-      if (e.los && dist < d.range && e.fireT <= 0) { enemyShoot(e, Math.atan2(dy, dx), d.bulletSpeed); e.fireT = 2.2; }
+      if (e.los && dist < d.range && e.fireT <= 0) { enemyShoot(e, leadAngle(e, d.bulletSpeed), d.bulletSpeed); e.fireT = 2.2; }
       return dist < d.range * 0.7 ? [-dy / dist * e.slideDir, dx / dist * e.slideDir, 0.7] : null;
     }
     const tx = e.cx - e.x, ty = e.cy - e.y, td = Math.hypot(tx, ty);
@@ -1905,6 +1922,13 @@ const AI = {
     const gm = GIMMICKS[BOSSES[e.boss].gimmick].update(e, dt, dx, dy, dist);
     if (gm) return gm;
     const rs = e.raged ? 1.35 : 1;
+    e.farT = dist > BOSS_NEAR_DIST + 80 ? (e.farT || 0) + dt : Math.max(0, (e.farT || 0) - dt * 2); // 멀리서만 쏘고 있는 시간
+    if (e.st === 'pull' && e.n < BOSS_PATTERNS.pull.count && dist > e.r + 40) { // 흡입: 플레이어를 보스 쪽으로 끌어당김
+      const k = (e.raged ? 190 : 150) * dt;
+      B.player.x -= dx / dist * k; B.player.y -= dy / dist * k; pushOut(B.player, B.player.r);
+      if (Math.random() < dt * 30) { const a = Math.random() * Math.PI * 2, r = 120 + Math.random() * 200;
+        B.parts.push({ x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, vx: -Math.cos(a) * r * 2.2, vy: -Math.sin(a) * r * 2.2, life: 0.4, t: 0, color: e.color, size: 3 }); }
+    }
     if (!e.st || e.st === 'idle') {
       if (!e.st) { e.st = 'idle'; e.stT = 1.2; }
       e.stT -= dt;
@@ -1929,11 +1953,38 @@ const AI = {
     }
     if (e.tick <= 0 && e.n > 0) { bossFire(e, d, Math.atan2(dy, dx), rs); e.n--; e.tick = P.every; }
     else if (e.tick <= 0) bossIdle(e);
+    // 조준 부채탄·유도탄은 옆으로 움직이며 쏨 (제자리에 서 있지 않게)
+    if (e.st === 'fan' || e.st === 'homing') return [-dy / dist * e.slideDir, dx / dist * e.slideDir, 0.7];
     return [0, 0, 0];
   },
   // 고정 구조물: 움직이지 않음. 포자낭은 시간이 지나며 커짐
   vessel() { return [0, 0, 0]; },
   colony(e, d, dx, dy, dist, dt) { e.grow = Math.min(1, (e.grow || 0) + dt / 8); e.r = d.r * (0.7 + 0.7 * e.grow); return [0, 0, 0]; },
+  // 구균: 가까워지면 잠깐 멈춰 깜빡이며 조준(예고) → 그 방향으로 짧게 몸통 박치기. 예고를 보고 옆으로 피하면 됨
+  grunt(e, d, dx, dy, dist, dt) {
+    e.lungeCd = (e.lungeCd ?? 1 + Math.random() * 2) - dt;
+    if (e.st === 'windup') { e.stT -= dt; e.flash = Math.floor(e.stT * 20) % 2 ? 0.05 : 0; if (e.stT <= 0) { e.st = 'lunge'; e.stT = 0.28; } return [0, 0, 0]; }
+    if (e.st === 'lunge') { e.stT -= dt; if (e.stT <= 0) { e.st = ''; e.lungeCd = 2.2 + Math.random() * 1.5; } return [e.lx, e.ly, 3.2]; }
+    if (dist < 220 && e.lungeCd <= 0) { e.st = 'windup'; e.stT = 0.38; e.lx = dx / dist; e.ly = dy / dist; return [0, 0, 0]; }
+    return null;
+  },
+  // 편모균: 가까이 오면 플레이어 주위를 빙빙 돌다가 틈을 봐서 안쪽으로 찌르듯 파고듦
+  runner(e, d, dx, dy, dist, dt) {
+    if (e.orbitDir === undefined) e.orbitDir = Math.random() < 0.5 ? 1 : -1;
+    if (e.st === 'dart') { e.stT -= dt; if (e.stT <= 0) { e.st = ''; e.dartCd = 1.4 + Math.random() * 1.2; } return [e.lx, e.ly, 1.8]; }
+    e.dartCd = (e.dartCd ?? 1 + Math.random()) - dt;
+    if (dist > 270) return null;
+    if (e.dartCd <= 0) { e.st = 'dart'; e.stT = 0.35; e.lx = dx / dist; e.ly = dy / dist; return [e.lx, e.ly, 1.8]; }
+    const pull = (dist - 170) / 170, ux = -dy / dist * e.orbitDir + dx / dist * pull, uy = dx / dist * e.orbitDir + dy / dist * pull, l = Math.hypot(ux, uy) || 1;
+    return [ux / l, uy / l, 1];
+  },
+  // 내성균: 가까우면 멈춰서 바닥을 내려찍음 (붉은 원 예고 → 폭발). 원 밖으로 빠져나가야 함
+  tank(e, d, dx, dy, dist, dt) {
+    e.slamCd = (e.slamCd ?? 2 + Math.random() * 2) - dt;
+    if (e.st === 'slam') { e.stT -= dt; if (e.stT <= 0) e.st = ''; return [0, 0, 0]; }
+    if (dist < 230 && e.slamCd <= 0) { e.st = 'slam'; e.stT = 1.0; e.slamCd = 4.5; B.marks.push({ x: e.x, y: e.y, r: 140, t: 0, life: 0.9 }); markAttack(e); return [0, 0, 0]; }
+    return null;
+  },
   // 자폭병: 가까워지면 속도를 올려 돌진 → 폭발 범위에 들어오면 점화(깜빡임 + 바닥 경고원) 후 폭발
   bomber(e, d, dx, dy, dist, dt) {
     if (e.st === 'fuse') {
@@ -1955,6 +2006,11 @@ function bossStart(e, dx, dy, dist) {
   const minions = B.enemies.filter(o => !o.dead && o.minion).length;
   let pick = bd.patterns.filter(k => k !== e.last && (k !== 'summon' || (bd.summon.length && minions < 6)));
   if (!pick.length) pick = bd.patterns.filter(k => k !== 'summon');
+  // 멀리서만 쏘고 있으면 거리를 좁히는 패턴을 우선 사용
+  if ((e.farT || 0) > BOSS_FAR_TIME) {
+    const close = bd.patterns.filter(k => k === 'leap' || k === 'pull' || k === 'charge');
+    if (close.length) { pick = close; e.farT = 0; bText('멀리 있으면 보스가 다가옵니다!', '#ffb84d', 20, 0.9); }
+  }
   const k = pick[Math.floor(Math.random() * pick.length)];
   const P = BOSS_PATTERNS[k];
   e.last = k; e.st = k; e.tick = P.warn; e.n = P.count; e.spin = Math.random() * Math.PI * 2;
@@ -1963,8 +2019,34 @@ function bossStart(e, dx, dy, dist) {
 }
 
 function bossFire(e, d, aim, rs) {
-  const bs = d.bulletSpeed * rs, p = B.player;
+  const bs = d.bulletSpeed * rs, p = B.player, P = BOSS_PATTERNS[e.st];
+  // 분노 연계: 퍼지는 패턴을 쓰는 동안 틈틈이 플레이어를 노린 3갈래 탄을 섞어 쏨
+  if (e.raged && ['radial', 'ring', 'spiral', 'sweep', 'pull'].includes(e.st) && e.n % 3 === 0) {
+    const a = leadAngle(e, bs * 1.2);
+    for (const k of [-0.18, 0, 0.18]) enemyShoot(e, a + k, bs * 1.2);
+  }
   switch (e.st) {
+    case 'leap': { // 플레이어 자리에 착지 표시 → 표시가 터질 때 보스가 그 자리로 내려찍음 (updateMarks)
+      B.marks.push({ x: p.x, y: p.y, r: 130, t: 0, life: e.raged ? 0.85 : 1.05, leap: e });
+      e.alpha = 0.35; // 공중으로 뛰어오른 것처럼 흐려짐
+      break;
+    }
+    case 'pull': { // 끌어당기는 동안 느린 2갈래 나선
+      e.spin += 0.45;
+      for (const s of [0, Math.PI]) enemyShoot(e, e.spin + s, bs * 0.6);
+      break;
+    }
+    case 'homing': { // 잠시 따라오는 유도탄
+      const n = e.raged ? 5 : 3;
+      for (let i = 0; i < n; i++) { const b = enemyShoot(e, aim + (i - (n - 1) / 2) * 0.55, bs * 0.85); b.homing = 2.4; b.color = '#ffd36a'; }
+      break;
+    }
+    case 'sweep': { // 탄막 줄기가 부채꼴로 휩쓸고 지나감 (속도가 다른 3발이 한 줄처럼)
+      if (e.n === P.count) { e.sweepDir = Math.random() < 0.5 ? 1 : -1; e.sweepA = aim - e.sweepDir * 1.3; }
+      const a = e.sweepA + (P.count - e.n) * 0.12 * e.sweepDir;
+      for (const k of [0.75, 1, 1.25]) enemyShoot(e, a, bs * k);
+      break;
+    }
     case 'radial': { // 사방으로 퍼지는 탄 (발사마다 각도가 어긋나 틈이 바뀜)
       const n = e.raged ? 18 : 14, off = e.n * 0.5 / n * Math.PI * 2;
       for (let i = 0; i < n; i++) enemyShoot(e, off + i / n * Math.PI * 2, bs);
@@ -2014,6 +2096,11 @@ function updateMarks(dt) {
       m.dead = true;
       B.rings.push({ x: m.x, y: m.y, r: m.r, t: 0, life: 0.35, color: '#ff5e3a' });
       bBurst(m.x, m.y, '#ff7a2e', 16, 220); shake = Math.max(shake, 5);
+      if (m.leap && !m.leap.dead) { // 도약 강타: 보스가 표시 자리에 내려찍고 충격파 탄
+        const e = m.leap; e.x = m.x; e.y = m.y; e.alpha = 1; pushOut(e, e.r); shake = Math.max(shake, 16);
+        const o = Math.random(), n = e.raged ? 20 : 14;
+        for (let i = 0; i < n; i++) enemyShoot(e, o + i / n * Math.PI * 2, ENEMIES.boss.bulletSpeed * 1.1);
+      }
       if (Math.hypot(p.x - m.x, p.y - m.y) < m.r + p.r * 0.5) { hurt(m.x, m.y); if (mode !== 'battle') return; }
     }
   }
@@ -2081,7 +2168,14 @@ function damageEnemy(e, dmg, src) {
     bBurst(e.x, e.y, MUTATIONS.capsule.color, 6, 120);
     return;
   }
-  if (e.type === 'boss') dmg = GIMMICKS[BOSSES[e.boss].gimmick].hurt(e, dmg, src);
+  if (e.type === 'boss') {
+    dmg = GIMMICKS[BOSSES[e.boss].gimmick].hurt(e, dmg, src);
+    if (src) { // 멀리서 쏜 공격은 덜 아픔 (거리 BOSS_NEAR_DIST 넘으면 줄어듦)
+      const f = bossRangeFactor(e);
+      dmg *= f;
+      if (f < 0.8 && !B.farHint) { B.farHint = true; bText('너무 멀어요! 보스는 가까이서 쏴야 아파요', '#ffb84d', 22, 1.4); }
+    }
+  }
   const before = e.hp;
   e.hp -= dmg;
   if (dmg > 0) e.hitAt = animNow(); // 피격 동작
@@ -2234,8 +2328,10 @@ function markAttack(o) {
 function enemyShoot(e, ang, speed = 230, color) {
   markAttack(e);
   const boss = e.type === 'boss';
-  B.eBullets.push({ x: e.x, y: e.y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed,
-    r: boss ? BOSS_BULLET_R : ENEMY_BULLET_R, life: boss ? BOSS_BULLET_LIFE : 5, color });
+  const b = { x: e.x, y: e.y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed,
+    r: boss ? BOSS_BULLET_R : ENEMY_BULLET_R, life: boss ? BOSS_BULLET_LIFE : 5, color };
+  B.eBullets.push(b);
+  return b;
 }
 
 function hurt(fromX, fromY) {
@@ -2279,7 +2375,7 @@ function updateBattle(dt) {
   // 이동 (장애물에 막히면 미끄러지듯 옆으로)
   const mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   const my = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
-  const len = Math.hypot(mx, my) || 1;
+  const len = Math.hypot(mx, my) || 1, x0 = p.x, y0 = p.y;
   if (p.dashT > 0) { // 대시: 정해진 방향으로 순간 가속
     p.dashT -= dt; p.x += p.dx * p.speed * 3.4 * dt; p.y += p.dy * p.speed * 3.4 * dt;
     B.parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.25, t: 0, color: B.skin.color, size: 6 });
@@ -2288,6 +2384,8 @@ function updateBattle(dt) {
   p.dashCd = Math.max(0, p.dashCd - dt);
   if (B.skin.ability === 'shield' && !p.shield && (p.shieldT -= dt) <= 0) { p.shield = true; bBurst(p.x, p.y, '#8ab4ff', 10, 100); }
   pushOut(p, p.r);
+  // 실제 이동 속도 (적이 앞을 보고 쏘는 데 사용, 갑자기 튀지 않게 부드럽게)
+  if (dt > 0) { p.vx = (p.vx || 0) * 0.7 + (p.x - x0) / dt * 0.3; p.vy = (p.vy || 0) * 0.7 + (p.y - y0) / dt * 0.3; }
   p.inv = Math.max(0, p.inv - dt);
   updateCamera(dt);
 
@@ -2405,7 +2503,12 @@ function updateBattle(dt) {
       if (e.fireT <= 0) {
         e.fireT = d.fire;
         if (d.radial) { const off = Math.random(); for (let i = 0; i < d.radial; i++) enemyShoot(e, off + i / d.radial * Math.PI * 2, d.bulletSpeed, d.bulletColor); }
-        else if (dist < d.range + 80) enemyShoot(e, Math.atan2(dy, dx), d.bulletSpeed, d.bulletColor);
+        else if (dist < d.range + 80) {
+          if (e.type === 'shooter') { // 외독소균: 움직임을 예측해 3갈래로 쏨
+            const a = leadAngle(e, d.bulletSpeed);
+            for (const k of [-0.16, 0, 0.16]) enemyShoot(e, a + k, d.bulletSpeed, d.bulletColor);
+          } else enemyShoot(e, Math.atan2(dy, dx), d.bulletSpeed, d.bulletColor);
+        }
       }
     }
     if (d.static) { // 고정 구조물: 대신 플레이어를 밀어냄
@@ -2432,6 +2535,12 @@ function updateBattle(dt) {
   // 적 총알 (몸의 피격 판정 캡슐에 닿으면 피해)
   const hit = playerHit();
   for (const b of B.eBullets) {
+    if (b.homing > 0) { // 유도탄: 일정 시간 동안 플레이어 쪽으로 조금씩 꺾임 (최대 초당 2.2 라디안)
+      b.homing -= dt;
+      const sp = Math.hypot(b.vx, b.vy), cur = Math.atan2(b.vy, b.vx), want = Math.atan2(p.y - b.y, p.x - b.x);
+      const diff = Math.atan2(Math.sin(want - cur), Math.cos(want - cur)), a = cur + Math.max(-2.2 * dt, Math.min(2.2 * dt, diff));
+      b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp;
+    }
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
     if (b.life <= 0 || pointBlocked(b.x, b.y)) b.dead = true;
     else if (Math.hypot(b.x - hit.x, b.y - hitNearest(hit, b.x, b.y).y) < b.r + hit.r - 3) { b.dead = true; hurt(b.x, b.y); if (mode !== 'battle') return; }
@@ -2495,6 +2604,17 @@ function drawEnemy(e) {
   if (e.type === 'sniper' && e.st === 'peek' && e.los && e.stun <= 0) {
     ctx.strokeStyle = `rgba(255,60,80,${0.35 + 0.35 * Math.sin(perfNow / 40)})`; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(toSX(B.player.x), toSY(B.player.y, B.player.r + 4)); ctx.stroke();
+  }
+  // 보스 유효 사거리: 이 원 밖에서 쏘면 피해가 줄어듦 (플레이어가 원 밖에 있을 때만 표시)
+  if (e.type === 'boss' && Math.hypot(B.player.x - e.x, B.player.y - e.y) > BOSS_NEAR_DIST) {
+    ctx.strokeStyle = 'rgba(255,184,77,.35)'; ctx.lineWidth = 2; ctx.setLineDash([12, 10]);
+    ctx.beginPath(); ctx.ellipse(toSX(e.x), toSY(e.y), BOSS_NEAR_DIST, BOSS_NEAR_DIST * TILT, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  // 구균 몸통 박치기 예고: 돌진할 방향으로 짧은 붉은 화살
+  if (e.type === 'grunt' && e.st === 'windup') {
+    const gx = toSX(e.x), gy = toSY(e.y, e.r), ex = toSX(e.x + e.lx * 120), ey = toSY(e.y + e.ly * 120, e.r);
+    ctx.strokeStyle = 'rgba(255,70,90,.55)'; ctx.lineWidth = e.r; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(ex, ey); ctx.stroke(); ctx.lineCap = 'butt';
   }
   // 보스 돌진 예고: 돌진할 방향으로 붉은 띠
   if (e.type === 'boss' && e.st === 'charge' && e.n > 0) {
