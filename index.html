@@ -211,23 +211,23 @@ const ORBS = [null,
 
 // 무기 = 합성실에서 가장 높은 과립 단계 (면역 물질)
 // skill = 특수스킬 (SKILLS 참고). 공격으로 게이지를 채우면 사용 가능
-// 15단계로 늘리면서 단계마다 화력(피해×발수÷간격)이 약 1.3배씩만 오르도록 약화 (공격력 증가까지 합쳐 단계당 약 1.6배)
+// 화력(피해×발수÷간격) 배율이 단계마다 커짐: 1→2단계 1.3배 … 14→15단계 1.63배 (1단계 그대로, 15단계는 약 200배 → 공격력까지 합치면 같은 스테이지 적을 쓸어버림)
 const WEAPONS = [null,
   { name: '리소자임',         rate: 0.34, dmg: 1.0,  shots: 1,  spread: 0,    parallel: 0,  pierce: 0, speed: 620, size: 4,   skill: 'pierce' },
   { name: '디펜신',           rate: 0.28, dmg: 1.07, shots: 1,  spread: 0,    parallel: 0,  pierce: 0, speed: 680, size: 4,   skill: 'bleed' },
-  { name: '항체',             rate: 0.26, dmg: 0.65, shots: 2,  spread: 0,    parallel: 14, pierce: 0, speed: 700, size: 4.5, skill: 'flash' },
-  { name: '활성산소',         rate: 0.26, dmg: 0.56, shots: 3,  spread: 0.36, parallel: 0,  pierce: 0, speed: 700, size: 5,   skill: 'blast' },
-  { name: '퍼포린',           rate: 0.24, dmg: 0.67, shots: 3,  spread: 0.36, parallel: 0,  pierce: 2, speed: 760, size: 5,   skill: 'pierce' },
-  { name: '그랜자임',         rate: 0.22, dmg: 0.60, shots: 4,  spread: 0.5,  parallel: 0,  pierce: 2, speed: 780, size: 5.5, skill: 'bleed' },
-  { name: '보체 연쇄',        rate: 0.20, dmg: 0.57, shots: 5,  spread: 0.62, parallel: 0,  pierce: 2, speed: 800, size: 5.5, skill: 'flash' },
-  { name: '사이토카인 폭풍',   rate: 0.18, dmg: 0.66, shots: 5,  spread: 0.72, parallel: 0,  pierce: 3, speed: 820, size: 6,   skill: 'blast' },
-  { name: 'NET 방출',         rate: 0.16, dmg: 0.64, shots: 6,  spread: 0.82, parallel: 0,  pierce: 3, speed: 840, size: 6,   skill: 'pierce' },
-  { name: '인터페론 파동',     rate: 0.14, dmg: 0.62, shots: 7,  spread: 0.95, parallel: 0,  pierce: 3, speed: 860, size: 6.5, skill: 'bleed' },
-  { name: '막공격 복합체',     rate: 0.13, dmg: 0.66, shots: 8,  spread: 1.05, parallel: 0,  pierce: 4, speed: 870, size: 6.5, skill: 'flash' },
-  { name: '미엘로퍼옥시데이스', rate: 0.12, dmg: 0.70, shots: 9,  spread: 1.2,  parallel: 0,  pierce: 4, speed: 880, size: 7,   skill: 'blast' },
-  { name: '엘라스테이스',      rate: 0.11, dmg: 0.84, shots: 9,  spread: 1.25, parallel: 0,  pierce: 5, speed: 890, size: 7,   skill: 'pierce' },
-  { name: '칼프로텍틴',        rate: 0.10, dmg: 0.89, shots: 10, spread: 1.4,  parallel: 0,  pierce: 5, speed: 900, size: 7.5, skill: 'bleed' },
-  { name: '호중구 대폭발',     rate: 0.09, dmg: 0.95, shots: 11, spread: 1.5,  parallel: 0,  pierce: 6, speed: 920, size: 8,   skill: 'nova' },
+  { name: '항체',             rate: 0.26, dmg: 0.66, shots: 2,  spread: 0,    parallel: 14, pierce: 0, speed: 700, size: 4.5, skill: 'flash' },
+  { name: '활성산소',         rate: 0.26, dmg: 0.59, shots: 3,  spread: 0.36, parallel: 0,  pierce: 0, speed: 700, size: 5,   skill: 'blast' },
+  { name: '퍼포린',           rate: 0.24, dmg: 0.75, shots: 3,  spread: 0.36, parallel: 0,  pierce: 2, speed: 760, size: 5,   skill: 'pierce' },
+  { name: '그랜자임',         rate: 0.22, dmg: 0.72, shots: 4,  spread: 0.5,  parallel: 0,  pierce: 2, speed: 780, size: 5.5, skill: 'bleed' },
+  { name: '보체 연쇄',        rate: 0.20, dmg: 0.75, shots: 5,  spread: 0.62, parallel: 0,  pierce: 2, speed: 800, size: 5.5, skill: 'flash' },
+  { name: '사이토카인 폭풍',   rate: 0.18, dmg: 0.98, shots: 5,  spread: 0.72, parallel: 0,  pierce: 3, speed: 820, size: 6,   skill: 'blast' },
+  { name: 'NET 방출',         rate: 0.16, dmg: 1.07, shots: 6,  spread: 0.82, parallel: 0,  pierce: 3, speed: 840, size: 6,   skill: 'pierce' },
+  { name: '인터페론 파동',     rate: 0.14, dmg: 1.20, shots: 7,  spread: 0.95, parallel: 0,  pierce: 3, speed: 860, size: 6.5, skill: 'bleed' },
+  { name: '막공격 복합체',     rate: 0.13, dmg: 1.49, shots: 8,  spread: 1.05, parallel: 0,  pierce: 4, speed: 870, size: 6.5, skill: 'flash' },
+  { name: '미엘로퍼옥시데이스', rate: 0.12, dmg: 1.90, shots: 9,  spread: 1.2,  parallel: 0,  pierce: 4, speed: 880, size: 7,   skill: 'blast' },
+  { name: '엘라스테이스',      rate: 0.11, dmg: 2.74, shots: 9,  spread: 1.25, parallel: 0,  pierce: 6, speed: 900, size: 7.5,  skill: 'pierce' },
+  { name: '칼프로텍틴',        rate: 0.10, dmg: 3.59, shots: 10, spread: 1.4,  parallel: 0,  pierce: 7, speed: 920, size: 8,   skill: 'bleed' },
+  { name: '호중구 대폭발',     rate: 0.09, dmg: 4.77, shots: 11, spread: 1.5,  parallel: 0,  pierce: 9, speed: 950, size: 9,   skill: 'nova' },
 ];
 const weaponDps = w => w.dmg * w.shots / w.rate; // 무기 화력 (모든 탄이 맞았을 때 초당 피해, 공격력 1 기준)
 
@@ -403,7 +403,7 @@ const ENEMY_SPEED_MAX = 380;         // 어떤 적도 평소 이동속도가 이
 const enemySpeedMult = stage => Math.min(ENEMY_SPEED_STAGE_MAX, 1 + (stage - 1) * ENEMY_SPEED_PER_STAGE);
 
 // 플레이어 이동속도: 무기(최고 합성) 단계가 오를수록 빨라짐, 최대치 있음
-const PLAYER_SPEED_BASE = 250, PLAYER_SPEED_PER_LV = 9, PLAYER_SPEED_MAX = 400; // 15단계면 376
+const PLAYER_SPEED_BASE = 250, PLAYER_SPEED_PER_LV = 13, PLAYER_SPEED_MAX = 440; // 단계마다 +13 (1단계 250 → 15단계 432)
 const playerSpeed = (wt, skin) => Math.min(PLAYER_SPEED_MAX, (PLAYER_SPEED_BASE + (wt - 1) * PLAYER_SPEED_PER_LV) * (skin.speed ?? 1));
 
 // 보스 공격 패턴. 보스마다 쓰는 패턴은 BOSSES.patterns, 같은 패턴은 연속으로 나오지 않음. 체력 50% 이하면 '분노'로 더 빠르고 촘촘해짐
