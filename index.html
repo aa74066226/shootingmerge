@@ -352,7 +352,7 @@ const ENDGAME_LEFT = 3;      // 웨이브 끝에 남은 적이 이 수 이하면
 const enemyWeight = (d, s) => typeof d.weight === 'function' ? d.weight(s) : d.weight;
 
 // 난이도 곡선 — 적이 세거나 약하면 여기 숫자를 조정
-const ENEMY_HP_SCALE = 3.0;    // 적 전체 체력 배율 (단단함)
+const ENEMY_HP_SCALE = 2.5;    // 적 전체 체력 배율 (단단함)
 // 적 체력은 "그 스테이지에서 예상되는 무기 단계의 화력"을 따라감 → 권장 단계면 어느 스테이지든 간당간당하게 이김
 // 예상 단계(소수): 14스테이지까지 1→12단계, 그 뒤 4스테이지마다 +1 (26스테이지 무렵 15단계)
 const recLvF = stage => Math.min(MAX_TIER, stage <= 14 ? 1 + (stage - 1) * 11 / 13 : 12 + (stage - 14) / 4);
@@ -493,7 +493,7 @@ function calcStats(orbs) {
   for (const o of orbs) { if (o.heal) continue; power += orbValue(o.tier); maxT = Math.max(maxT, o.tier); }
   const wt = Math.max(1, maxT);
   const skinHp = G ? (skinOf().hp || 0) : 0; // 장착 스킨의 최대 체력 가감
-  return { power, wt, atk: atkFromPower(power), hp: Math.max(1, 4 + Math.ceil(wt * 0.3) + skinHp + upg('hp')) };
+  return { power, wt, atk: atkFromPower(power), hp: Math.max(1, 4 + wt + skinHp + upg('hp')) }; // 최대 체력: 무기 단계마다 +1 (1단계 5 → 15단계 19)
 }
 
 // 떨어뜨릴 과립 단계: 스테이지가 오를수록 높은 단계로 나옴 (4스테이지마다 +1, 최대 10단계부터)
@@ -776,7 +776,7 @@ function clearKeys() { for (const k in keys) keys[k] = false; mouse.down = false
 addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
 addEventListener('blur', () => { clearKeys(); if (mode === 'battle') B.paused = true; });
 document.addEventListener('visibilitychange', () => { if (document.hidden) clearKeys(); });
-addEventListener('contextmenu', clearKeys);
+addEventListener('contextmenu', e => { if (e.target !== cvs) clearKeys(); }); // 게임 화면 우클릭(특수스킬)은 메뉴가 안 뜨므로 누르고 있던 연사를 끊지 않음
 cvs.addEventListener('contextmenu', e => e.preventDefault());
 cvs.addEventListener('auxclick', e => e.preventDefault()); // 휠클릭(가운데 버튼) 기본 동작(자동 스크롤·링크 열기) 막기 // 게임 화면 우클릭 = 과립 분해 (브라우저 메뉴 안 뜨게)
 addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
@@ -816,7 +816,7 @@ const newProgress = () => ({ stage: 1, drops: 20, cur: rollTier(1), next: rollTi
 function save() {
   try {
     localStorage.setItem('coreForgeSave', JSON.stringify({
-      stage: G.stage, drops: G.drops, cur: G.cur, next: G.next, hp: G.hp, regenAt: G.regenAt, items: G.items, gold: G.gold, skins: G.skins, skin: G.skin,
+      stage: G.stage, drops: G.drops, cur: G.cur, next: G.next, hp: G.hp, hpMax: G.hpMax, regenAt: G.regenAt, items: G.items, gold: G.gold, skins: G.skins, skin: G.skin,
       memory: G.memory, upg: G.upg, known: G.known, drift: G.drift, mutations: G.mutations,
       orbs: G.orbs.map(o => [o.tier, Math.round(o.x), Math.round(o.y), o.heal || 0]),
     }));
@@ -829,7 +829,7 @@ function load() {
     const orbs = d.orbs.map(([t, x, y, heal]) => heal ? makeHealOrb(heal, x, y) : makeOrb(t, x, y));
     const m = newMeta();
     return { stage: d.stage, drops: d.drops, cur: d.cur, next: d.next, orbs,
-      hp: d.hp ?? calcStats(orbs).hp, regenAt: d.regenAt ?? Date.now(), items: d.items ?? { small: 2, large: 0 }, gold: d.gold ?? 0,
+      hp: d.hp ?? calcStats(orbs).hp, hpMax: d.hpMax, regenAt: d.regenAt ?? Date.now(), items: d.items ?? { small: 2, large: 0 }, gold: d.gold ?? 0,
       skins: Array.isArray(d.skins) ? d.skins : ['basic'], skin: SKINS[d.skin] ? d.skin : 'basic',
       memory: d.memory ?? m.memory, upg: d.upg ?? m.upg, known: d.known ?? m.known, drift: d.drift ?? m.drift,
       mutations: Array.isArray(d.mutations) ? d.mutations.filter(k => MUTATIONS[k]) : m.mutations };
@@ -841,6 +841,9 @@ const maxHp = () => (mode === 'battle' || mode === 'result') && B ? B.player.max
 
 function regenTick() {
   const now = Date.now(), max = maxHp();
+  // 무기 단계가 올라 최대 체력이 늘면 늘어난 만큼 바로 채워 줌
+  if (G.hpMax != null && max > G.hpMax) { G.hp += max - G.hpMax; toast(`최대 체력 +${max - G.hpMax} ❤`, '#ff8fb0'); save(); }
+  G.hpMax = max;
   if (G.hp > max) G.hp = max;
   if (G.hp >= max) { G.regenAt = now; return; }
   const steps = Math.floor((now - G.regenAt) / regenMs());
@@ -899,7 +902,7 @@ function drawHpBar(x, y, w, h, hp, max) {
   ctx.fillText('❤', cx, cy + 1);
 }
 // 체력 게이지 길이 (하트 배지 제외)
-const hpBarW = () => Math.min(200, W * 0.24);
+const hpBarW = (max = maxHp()) => Math.min(W * 0.3, 120 + max * 7); // 최대 체력이 늘면 게이지도 길어짐
 const hpBarTotalW = (w, h) => h * 0.9 + w;
 const hpLabel = (hp, max) => `${hp} / ${max}`;
 const hpLabelFont = h => `bold ${Math.round(h * 0.8)}px system-ui, "Malgun Gothic", sans-serif`;
