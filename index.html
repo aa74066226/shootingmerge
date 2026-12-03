@@ -2,12 +2,17 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Core Forge</title>
 <style>
   html, body { margin: 0; height: 100%; background: #0b0e17; overflow: hidden;
     font-family: system-ui, "Malgun Gothic", sans-serif; color: #e8ecf5; user-select: none; }
-  canvas { display: block; }
+  canvas { display: block; touch-action: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  html, body { overscroll-behavior: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  #rotateHint { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+    background: #0b0e17f2; color: #e8ecf5; font-size: 18px; font-weight: 700; text-align: center; }
+  #rotateHint .ico { font-size: 54px; animation: rot 1.6s ease-in-out infinite; }
+  @keyframes rot { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(90deg); } }
   .hidden { display: none !important; }
 
   .btn { font: inherit; font-size: 18px; font-weight: 700; padding: 13px 0; border: 0;
@@ -132,6 +137,7 @@
 </head>
 <body>
 <canvas id="game"></canvas>
+<div id="rotateHint" class="hidden"><div class="ico">📱</div>전투는 가로 화면에서 해요<br><span style="font-size:14px;opacity:.7;font-weight:400">휴대폰을 가로로 돌려 주세요</span></div>
 
 <div id="nav" class="hidden">
   <button data-go="hub">🏠 메인</button>
@@ -772,7 +778,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 // 포커스를 잃는 동안 뗀 키는 keyup이 오지 않아 '눌린 채'로 남음 → 이동이 한쪽으로 고정되는 버그 방지
-function clearKeys() { for (const k in keys) keys[k] = false; mouse.down = false; }
+function clearKeys() { for (const k in keys) keys[k] = false; mouse.down = false; T.move = T.aim = T.skill = null; }
 addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
 addEventListener('blur', () => { clearKeys(); if (mode === 'battle') B.paused = true; });
 document.addEventListener('visibilitychange', () => { if (document.hidden) clearKeys(); });
@@ -781,6 +787,7 @@ cvs.addEventListener('contextmenu', e => e.preventDefault());
 cvs.addEventListener('auxclick', e => e.preventDefault()); // 휠클릭(가운데 버튼) 기본 동작(자동 스크롤·링크 열기) 막기 // 게임 화면 우클릭 = 과립 분해 (브라우저 메뉴 안 뜨게)
 addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
 cvs.addEventListener('mousedown', e => {
+  setTouchMode(false); // 진짜 마우스를 쓰면 PC 조작으로 (터치는 아래에서 preventDefault 하므로 가짜 마우스 이벤트가 오지 않음)
   mouse.x = e.clientX; mouse.y = e.clientY;
   if (e.button === 2 && mode === 'merge') { trySellOrb(); return; }
   // 전투: 우클릭·휠클릭 = 특수스킬 (마우스 방향으로)
@@ -795,6 +802,234 @@ cvs.addEventListener('mousedown', e => {
     mouse.down = true; B.player.queued = true;
   }
 });
+
+// ===================================================================
+//  모바일 터치 조작
+//  전투: 화면 왼쪽 = 이동 조이스틱, 오른쪽 = 조준 조이스틱 (누르고 있으면 연사, 떼도 방향 유지)
+//        스킬 버튼 = 탭하면 조준 방향으로 발사 / 누른 채 끌면 조준선 → 떼면 발사 (버튼 위로 돌아와 떼면 취소)
+//  합성실: 끌어서 위치를 잡고 떼면 투하, 길게 누르면 분해
+// ===================================================================
+let touchMode = false;
+function setTouchMode(on) {
+  if (touchMode === on) return;
+  touchMode = on; document.body.classList.toggle('touch', on);
+  if (!on) { T.move = T.aim = T.skill = T.press = null; }
+}
+const STICK_R = 58;          // 조이스틱이 최대로 기울어지는 거리(px)
+const STICK_DEAD = 0.15;     // 이 비율 아래로 살짝 건드린 건 무시
+const LONG_PRESS_MS = 450;   // 합성실 길게 누르기(분해) 시간
+const T = { move: null, aim: null, skill: null, press: null, aimDir: { x: 1, y: 0 }, hintUntil: 0 };
+// 화면 버튼 위치 (오른손 엄지가 닿는 곳)
+function touchButtons() {
+  const mw = Math.min(170, W * 0.24);
+  return {
+    skill: { x: W - 78, y: H - Math.min(170, H * 0.42), r: 40 },
+    dash: B && B.skin.ability === 'dash' ? { x: W - 170, y: H - 64, r: 30 } : null,
+    pause: { x: W - mw - 52, y: 38, r: 22 },
+  };
+}
+const inCircle = (t, c, pad = 6) => c && Math.hypot(t.clientX - c.x, t.clientY - c.y) < c.r + pad;
+// 조이스틱 상태 갱신: 시작점 → 현재 손가락. dx·dy = 화면 방향(단위), mag = 0~1
+function stickMove(s, t) {
+  const dx = t.clientX - s.ox, dy = t.clientY - s.oy, d = Math.hypot(dx, dy);
+  s.x = t.clientX; s.y = t.clientY; s.mag = Math.min(1, d / STICK_R);
+  if (d > 0.01) { s.dx = dx / d; s.dy = dy / d; }
+  if (d > STICK_R * 1.6) { s.ox = t.clientX - s.dx * STICK_R * 1.6; s.oy = t.clientY - s.dy * STICK_R * 1.6; } // 너무 멀리 끌면 받침이 따라옴
+}
+const findTouch = (list, id) => { for (const t of list) if (t.identifier === id) return t; return null; };
+
+function battleTouchStart(t) {
+  if (B.menu) return;
+  const btn = touchButtons(), x = t.clientX, y = t.clientY;
+  if (inCircle(t, btn.pause)) { openBattleMenu(); return; }
+  if (B.paused) return;
+  const slot = hudSlots.find(s => x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h);
+  if (slot) { useItem(slot.type); return; }
+  if (!T.skill && inCircle(t, btn.skill, 10)) {
+    if (B.skill < 1) { bText('스킬 게이지가 아직 부족해요', '#aab4cc', 18, 0.7); return; }
+    T.skill = { id: t.identifier, ox: btn.skill.x, oy: btn.skill.y, x, y, dx: T.aimDir.x, dy: T.aimDir.y, mag: 0.6, aiming: false };
+    return;
+  }
+  if (btn.dash && inCircle(t, btn.dash)) { startDash(); return; }
+  if (hudSkill && inCircle(t, hudSkill)) { useSkill(); return; }
+  const s = { id: t.identifier, ox: x, oy: y, x, y, dx: 0, dy: 0, mag: 0 };
+  if (x < W / 2) { if (!T.move) T.move = s; }
+  else if (!T.aim) { T.aim = s; B.player.queued = true; } // 탭만 해도 한 발 (마지막 조준 방향으로)
+}
+function battleTouchMove(t) {
+  for (const k of ['move', 'aim']) if (T[k] && T[k].id === t.identifier) {
+    stickMove(T[k], t);
+    if (k === 'aim' && T.aim.mag > 0.25) T.aimDir = { x: T.aim.dx, y: T.aim.dy };
+  }
+  const s = T.skill;
+  if (s && s.id === t.identifier) {
+    const dx = t.clientX - s.ox, dy = t.clientY - s.oy, d = Math.hypot(dx, dy);
+    s.x = t.clientX; s.y = t.clientY;
+    if (d > 28) { s.aiming = true; s.dx = dx / d; s.dy = dy / d; s.mag = Math.min(1, (d - 28) / (STICK_R * 2)); }
+    s.cancel = s.aiming && d < 28;
+  }
+}
+function battleTouchEnd(t) {
+  if (T.move && T.move.id === t.identifier) T.move = null;
+  if (T.aim && T.aim.id === t.identifier) T.aim = null;
+  const s = T.skill;
+  if (s && s.id === t.identifier) {
+    T.skill = null;
+    if (s.cancel) { bText('스킬 취소', '#aab4cc', 18, 0.6); return; }
+    if (s.aiming) T.aimDir = { x: s.dx, y: s.dy };
+    aimTouch(s.aiming ? 80 + 440 * s.mag : 300, s.aiming ? { x: s.dx, y: s.dy } : T.aimDir); // 쏠 방향으로 조준을 맞춘 뒤 발사
+    useSkill();
+  }
+}
+// 터치 조준 → 기존 마우스 조준 값으로 바꿔 줌 (주인공 화면 위치에서 그 방향으로 R 만큼 떨어진 점)
+function aimTouch(R, d) {
+  const p = B.player, cx = toSX(p.x), cy = toSY(p.y, 34);
+  mouse.x = cx + d.x * R; mouse.y = cy + d.y * R;
+  const gun = playerGunPose();
+  B.player.ang = Math.atan2(Math.sin(gun.sa) / TILT, Math.cos(gun.sa));
+  B.muzzle = screenToWorldZ(gun.mx, gun.my, BULLET_Z);
+}
+// 매 프레임: 조준·연사 상태를 마우스 값에 반영 (updateBattle 에서 조준 계산 전에 호출)
+function applyTouchAim() {
+  if (!touchMode) return;
+  const s = T.skill && T.skill.aiming ? T.skill : null;
+  const p = B.player, cx = toSX(p.x), cy = toSY(p.y, 34), d = s ? { x: s.dx, y: s.dy } : T.aimDir, R = s ? 80 + 440 * s.mag : 300;
+  mouse.x = cx + d.x * R; mouse.y = cy + d.y * R;
+  mouse.down = !!(T.aim && T.aim.mag > 0.25);
+}
+// 이동 입력 (키보드 + 이동 조이스틱). 길이 0~1 (키보드 대각선은 이동 코드에서 1로 맞춤)
+function moveInput() {
+  let mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  let my = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+  const s = T.move;
+  if (touchMode && s && s.mag > STICK_DEAD) {
+    const k = Math.min(1, (s.mag - STICK_DEAD) / 0.55);
+    // 화면 방향 → 바닥 방향 (쿼터뷰라 세로를 TILT로 나눔) 후 다시 단위 길이로
+    const wx = s.dx, wy = s.dy / TILT, l = Math.hypot(wx, wy) || 1;
+    mx += wx / l * k; my += wy / l * k;
+  }
+  return [mx, my];
+}
+
+// 합성실 터치: 끌어서 위치 → 떼면 투하, 길게 누르면 분해
+function mergeTouchStart(t) {
+  if (T.press) return;
+  mouse.x = t.clientX; mouse.y = t.clientY;
+  const p = T.press = { id: t.identifier, x: t.clientX, y: t.clientY, done: false };
+  p.timer = setTimeout(() => { if (T.press === p && mode === 'merge') { p.done = true; trySellOrb(); } }, LONG_PRESS_MS);
+}
+function mergeTouchMove(t) {
+  const p = T.press;
+  if (!p || p.id !== t.identifier) return;
+  mouse.x = t.clientX; mouse.y = t.clientY;
+  if (Math.hypot(t.clientX - p.x, t.clientY - p.y) > 14) clearTimeout(p.timer); // 움직이면 분해 아님
+}
+function mergeTouchEnd(t) {
+  const p = T.press;
+  if (!p || p.id !== t.identifier) return;
+  clearTimeout(p.timer); T.press = null;
+  if (!p.done && mode === 'merge') { if (!tryCollectHeal()) tryDrop(); }
+}
+
+cvs.addEventListener('touchstart', e => {
+  e.preventDefault(); setTouchMode(true);
+  for (const t of e.changedTouches) {
+    if (mode === 'battle') battleTouchStart(t);
+    else if (mode === 'merge') mergeTouchStart(t);
+  }
+}, { passive: false });
+cvs.addEventListener('touchmove', e => {
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    if (mode === 'battle') battleTouchMove(t);
+    else if (mode === 'merge') mergeTouchMove(t);
+  }
+}, { passive: false });
+const touchEnd = e => {
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    if (mode === 'battle') battleTouchEnd(t);
+    else mergeTouchEnd(t);
+  }
+};
+cvs.addEventListener('touchend', touchEnd, { passive: false });
+cvs.addEventListener('touchcancel', e => { e.preventDefault(); T.move = T.aim = T.skill = null; if (T.press) { clearTimeout(T.press.timer); T.press = null; } }, { passive: false });
+if (matchMedia('(pointer: coarse)').matches) setTouchMode(true);
+
+// 전투 화면 터치 UI 그리기 (조이스틱 · 스킬 버튼 · 대시 · 일시정지 · 스킬 조준선)
+function drawTouchUI() {
+  if (!touchMode) return;
+  const btn = touchButtons(), p = B.player;
+  const stick = (s, color) => {
+    if (!s) return;
+    ctx.globalAlpha = 0.35; ctx.fillStyle = '#0b0e17'; ctx.strokeStyle = color; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(s.ox, s.oy, STICK_R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.globalAlpha = 0.75; ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(s.ox + s.dx * s.mag * STICK_R, s.oy + s.dy * s.mag * STICK_R, 24, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+  };
+  stick(T.move, '#8ab4ff'); stick(T.aim, '#ff8fb0');
+  // 처음 쓰는 사람을 위한 안내 (조이스틱을 아직 안 잡았을 때만 희미하게)
+  if (!T.move && !T.aim && perfNow < T.hintUntil) {
+    ctx.globalAlpha = 0.5; ctx.font = 'bold 14px system-ui, "Malgun Gothic", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#e8ecf5'; ctx.fillText('왼쪽을 끌어 이동', W * 0.25, H * 0.62); ctx.fillText('오른쪽을 끌어 조준 · 누르고 있으면 연사', W * 0.68, H * 0.62);
+    ctx.globalAlpha = 1;
+  }
+  // 스킬 조준선
+  const s = T.skill;
+  if (s && s.aiming) {
+    const sk = SKILLS[B.weapon.skill], cx = toSX(p.x), cy = toSY(p.y, 34), R = 80 + 440 * s.mag;
+    ctx.strokeStyle = s.cancel ? '#aab4cc' : sk.color; ctx.lineWidth = 3; ctx.setLineDash([10, 8]); ctx.globalAlpha = 0.85;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + s.dx * R, cy + s.dy * R); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(cx + s.dx * R, cy + s.dy * R, 12, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  // 스킬 버튼 (게이지가 원형으로 차오름)
+  {
+    const b = btn.skill, sk = SKILLS[B.weapon.skill], full = B.skill >= 1, pulse = 0.5 + 0.5 * Math.sin(perfNow / 140);
+    const bx = s ? s.x : b.x, by = s ? s.y : b.y; // 누른 채 끌면 버튼이 손가락을 따라감
+    if (s) { ctx.globalAlpha = 0.3; ctx.strokeStyle = s.cancel ? '#ff5e7a' : '#aab4cc'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(b.x, b.y, 28, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
+    ctx.fillStyle = full ? '#1b2540e6' : '#121620cc'; ctx.strokeStyle = full ? sk.color : '#2a3040'; ctx.lineWidth = 3;
+    if (full) { ctx.shadowColor = sk.color; ctx.shadowBlur = 12 + 12 * pulse; }
+    ctx.beginPath(); ctx.arc(bx, by, b.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
+    if (!full) { ctx.strokeStyle = sk.color; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(bx, by, b.r - 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * B.skill); ctx.stroke(); }
+    ctx.globalAlpha = full ? 1 : 0.45; ctx.fillStyle = sk.color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold 28px system-ui, "Segoe UI Symbol", sans-serif'; ctx.fillText(sk.icon, bx, by + 1);
+    ctx.globalAlpha = 1;
+    if (s && s.cancel) { ctx.font = 'bold 13px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = '#ff8fa3'; ctx.fillText('놓으면 취소', b.x, b.y - b.r - 14); }
+  }
+  // 대시 버튼 (질풍 스킨)
+  if (btn.dash) {
+    const b = btn.dash, ready = p.dashCd <= 0;
+    ctx.fillStyle = '#121620cc'; ctx.strokeStyle = ready ? B.skin.color : '#2a3040'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = ready ? B.skin.color : '#5d6883'; ctx.font = 'bold 13px system-ui, "Malgun Gothic", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(ready ? '대시' : p.dashCd.toFixed(1), b.x, b.y);
+  }
+  // 일시정지 버튼
+  {
+    const b = btn.pause;
+    ctx.fillStyle = '#0b0e17cc'; ctx.strokeStyle = '#5d6883'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#e8ecf5'; ctx.fillRect(b.x - 7, b.y - 8, 5, 16); ctx.fillRect(b.x + 2, b.y - 8, 5, 16);
+  }
+}
+
+// 모바일 세로 화면: 전투는 가로로 돌려야 해서 안내 + 일시정지. 전투 시작 때 전체 화면·가로 고정 시도 (지원하는 폰만)
+function updateRotateHint() {
+  const show = touchMode && mode === 'battle' && innerHeight > innerWidth;
+  $('rotateHint').classList.toggle('hidden', !show);
+  if (mode === 'battle' && B) {
+    if (show && !B.paused) { B.paused = true; B.rotPaused = true; }
+    else if (!show && B.rotPaused) { B.rotPaused = false; if (!B.menu) B.paused = false; }
+  }
+}
+function goFullscreenLandscape() {
+  if (!touchMode) return;
+  try {
+    const el = document.documentElement;
+    if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
+  } catch {}
+}
 
 // ===================================================================
 //  META STATE (저장됨)
@@ -1198,7 +1433,7 @@ function renderMerge() {
   if (hov && !hov.heal) {
     ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 2.5; ctx.setLineDash([5, 4]);
     ctx.beginPath(); ctx.arc(hov.x, hov.y, hov.r + 4, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-    const label = `우클릭: 분해 +${sellPrice(hov.tier)} ${GOLD_ICON}`;
+    const label = `${touchMode ? "길게 누르기" : "우클릭"}: 분해 +${sellPrice(hov.tier)} ${GOLD_ICON}`;
     ctx.font = 'bold 13px system-ui, "Malgun Gothic", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const tw = ctx.measureText(label).width + 16, ly = Math.max(14, hov.y - hov.r - 18);
     ctx.fillStyle = '#0d1220e6'; ctx.beginPath(); ctx.roundRect(hov.x - tw / 2, ly - 11, tw, 22, 11); ctx.fill();
@@ -1219,7 +1454,7 @@ function renderMerge() {
   drawOrb(JW + 18 + ORBS[G.next].r, 30 + ORBS[G.next].r, ORBS[G.next].r, G.next);
   ctx.font = '15px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = '#aab4cc';
   ctx.fillText('클릭  떨어뜨리기', JW + 18, 224);
-  ctx.fillText('우클릭  분해 → ATP', JW + 18, 248);
+  ctx.fillText(touchMode ? '길게 누르기  분해 → ATP' : '우클릭  분해 → ATP', JW + 18, 248);
   ctx.restore();
 
   // 상단 정보바
@@ -1253,7 +1488,7 @@ function trySellOrb() {
   const isWeapon = o.tier === st.wt && G.orbs.filter(x => !x.heal && x.tier === o.tier).length === 1;
   if (isWeapon && (!sellConfirm || sellConfirm.id !== o.id || perfNow - sellConfirm.t > 2500)) {
     sellConfirm = { id: o.id, t: perfNow };
-    jarTexts.push({ x: o.x, y: o.y - o.r - 10, text: '무기 과립! 분해하면 무기 단계가 내려갑니다 · 한 번 더 우클릭', color: '#ffb84d', size: 14, t: 0, life: 2.2 });
+    jarTexts.push({ x: o.x, y: o.y - o.r - 10, text: `무기 과립! 분해하면 무기 단계가 내려갑니다 · 한 번 더 ${touchMode ? '길게 누르기' : '우클릭'}`, color: '#ffb84d', size: 14, t: 0, life: 2.2 });
     return;
   }
   sellConfirm = null;
@@ -1643,6 +1878,7 @@ function startBattle() {
   };
   B.obstacles = genObstacles();
   bText(`STAGE ${B.stage} · ${B.region.name} ${regionStep(B.stage)}/${REGION_LEN}`, '#e8ecf5', 36, 1.4);
+  T.aimDir = { x: 1, y: 0 }; T.hintUntil = perfNow + 8000; goFullscreenLandscape();
   setScreen('battle');
 }
 
@@ -2267,7 +2503,7 @@ function addSkill(v) {
   B.skill = Math.min(1, B.skill + v);
   if (B.skill >= 1 && !B.skillReady) {
     B.skillReady = true;
-    toast(`${SKILLS[B.weapon.skill].icon} ${SKILLS[B.weapon.skill].name} 준비 완료! (우클릭 · 휠클릭 / R)`, SKILLS[B.weapon.skill].color);
+    toast(`${SKILLS[B.weapon.skill].icon} ${SKILLS[B.weapon.skill].name} 준비 완료! (${touchMode ? "스킬 버튼" : "우클릭 · 휠클릭 / R"})`, SKILLS[B.weapon.skill].color);
   }
 }
 
@@ -2357,8 +2593,7 @@ function fire() {
 function startDash() {
   const p = B.player;
   if (B.skin.ability !== 'dash' || p.dashCd > 0 || B.paused) return;
-  const mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
-  const my = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+  const [mx, my] = moveInput();
   const l = Math.hypot(mx, my);
   if (l) { p.dx = mx / l; p.dy = my / l; } else { p.dx = Math.cos(p.ang); p.dy = Math.sin(p.ang); }
   p.dashT = 0.18; p.dashCd = 2.5;
@@ -2420,9 +2655,8 @@ function updateBattle(dt) {
   const p = B.player;
 
   // 이동 (장애물에 막히면 미끄러지듯 옆으로)
-  const mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
-  const my = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
-  const len = Math.hypot(mx, my) || 1, x0 = p.x, y0 = p.y;
+  const [mx, my] = moveInput();
+  const len = Math.max(1, Math.hypot(mx, my)), x0 = p.x, y0 = p.y; // 키보드 대각선은 1로, 조이스틱은 기울인 만큼 (0~1)
   if (p.dashT > 0) { // 대시: 정해진 방향으로 순간 가속
     p.dashT -= dt; p.x += p.dx * p.speed * 3.4 * dt; p.y += p.dy * p.speed * 3.4 * dt;
     B.parts.push({ x: p.x, y: p.y, vx: 0, vy: 0, life: 0.25, t: 0, color: B.skin.color, size: 6 });
@@ -2438,6 +2672,7 @@ function updateBattle(dt) {
 
   // 조준: 마우스 화면 좌표 → 월드 좌표
   // 조준: 화면에 보이는 손 → 커서 방향 그대로. 탄은 총구 끝에서 이 방향으로 나가 커서 위를 지나감
+  applyTouchAim(); // 모바일: 조준 조이스틱 → 조준점·연사
   const gun = playerGunPose();
   p.ang = Math.atan2(Math.sin(gun.sa) / TILT, Math.cos(gun.sa)); // 화면 방향 → 바닥 좌표 방향 (쿼터뷰라 세로를 TILT로 나눔)
   B.muzzle = screenToWorldZ(gun.mx, gun.my, BULLET_Z);
@@ -3048,7 +3283,7 @@ function renderBattle() {
     line(`STAGE ${B.stage} · ${regionOf(B.stage).name} ${regionStep(B.stage)}/${REGION_LEN}`, 'bold 17px system-ui, "Malgun Gothic", sans-serif', '#e8ecf5', 24);
     line(`WAVE ${Math.min(B.wave + 1, B.waves)}/${B.waves}  ·  남은 적 ${B.enemies.length + B.queue.length}`, '15px system-ui, "Malgun Gothic", sans-serif', '#aab4cc', 24);
     const sk = B.skin, ab = sk.ability, small = '14px system-ui, "Malgun Gothic", sans-serif';
-    if (ab === 'dash') line(p.dashCd > 0 ? `대시 ${p.dashCd.toFixed(1)}초` : 'Shift  대시 준비', small, sk.color, 21);
+    if (ab === 'dash') line(p.dashCd > 0 ? `대시 ${p.dashCd.toFixed(1)}초` : (touchMode ? '대시 준비' : 'Shift  대시 준비'), small, sk.color, 21);
     else if (ab === 'shield') line(p.shield ? '보호막 ON' : `보호막 재생 ${Math.ceil(p.shieldT)}초`, small, sk.color, 21);
     if (B.atpGained > 0) line(`${GOLD_ICON} +${B.atpGained} ${CUR}`, small, '#ffe066', 21);
     if (G.mutations.length) line(`변이: ${G.mutations.map(k => MUTATIONS[k].icon + MUTATIONS[k].name).join(' · ')}`, small, '#ff8fa3', 21);
@@ -3072,7 +3307,8 @@ function renderBattle() {
   });
 
   // HUD: 특수스킬 게이지 (화면 아래 가운데) + 사용 아이콘
-  {
+  hudSkill = null;
+  if (!touchMode) { // 모바일은 오른쪽 스킬 버튼이 게이지를 대신함
     const sk = SKILLS[B.weapon.skill], full = B.skill >= 1, pulse = 0.5 + 0.5 * Math.sin(perfNow / 140);
     const bw = Math.max(140, Math.min(340, W - 540)), bh = 14;
     let bx = W / 2 - bw / 2 - 30, by = H - 38;
@@ -3082,7 +3318,7 @@ function renderBattle() {
     ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.font = 'bold 13px system-ui, "Malgun Gothic", sans-serif';
     ctx.fillStyle = sk.color; ctx.fillText(`${sk.icon} ${sk.name}`, bx, by - 5);
     ctx.font = '13px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = '#aab4cc'; ctx.textAlign = 'right';
-    ctx.fillText(full ? '준비 완료!  우클릭 / 휠클릭 / R' : `${Math.floor(B.skill * 100)}%`, bx + bw, by - 5);
+    ctx.fillText(full ? (touchMode ? '준비 완료!  스킬 버튼' : '준비 완료!  우클릭 / 휠클릭 / R') : `${Math.floor(B.skill * 100)}%`, bx + bw, by - 5);
     ctx.fillStyle = '#0b0e17cc'; ctx.strokeStyle = full ? sk.color : '#2a3450'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 7); ctx.fill(); ctx.stroke();
     if (B.skill > 0) {
@@ -3104,6 +3340,7 @@ function renderBattle() {
 
   drawMinimap();
   drawEnemyArrows();
+  drawTouchUI();
 
   if (B.flashT > 0) { ctx.globalAlpha = B.flashT / 0.35 * 0.8; ctx.fillStyle = '#fffbe0'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
 
@@ -3558,6 +3795,7 @@ function loop(now) {
     else if (mode === 'result') { renderBattle(); }
     // 상점은 DOM 패널이 화면을 덮음 (배경은 격자만)
     if (mode !== 'title') { regenTick(); updateHealUI(); updateShopUI(); }
+    updateRotateHint();
     drawToasts(dt);
   } catch (err) { console.error(err); }
 }
