@@ -353,16 +353,23 @@ const enemyWeight = (d, s) => typeof d.weight === 'function' ? d.weight(s) : d.w
 
 // 난이도 곡선 — 적이 세거나 약하면 여기 숫자를 조정
 const ENEMY_HP_SCALE = 3.0;    // 적 전체 체력 배율 (단단함)
-// 스테이지가 오를 때마다 적 체력 배율: [이 스테이지까지, 배율]. 무기 단계가 오르는 구간은 가파르게, 무한 주기는 완만하게
-const HP_GROWTH = [[14, 1.5], [CYCLE_LEN, 1.12], [Infinity, 1.05]];
-function hpMult(stage) {
-  let m = ENEMY_HP_SCALE, s = 1;
-  for (const [until, k] of HP_GROWTH) while (s < stage && s < until) { m *= k; s++; }
-  return m;
+// 적 체력은 "그 스테이지에서 예상되는 무기 단계의 화력"을 따라감 → 권장 단계면 어느 스테이지든 간당간당하게 이김
+// 예상 단계(소수): 14스테이지까지 1→12단계, 그 뒤 4스테이지마다 +1 (26스테이지 무렵 15단계)
+const recLvF = stage => Math.min(MAX_TIER, stage <= 14 ? 1 + (stage - 1) * 11 / 13 : 12 + (stage - 14) / 4);
+// 그 단계 무기 + 그 단계 과립 2개 전투력일 때의 총 화력 (1단계 = 1)
+const fireAtLv = lv => weaponDps(WEAPONS[lv]) / weaponDps(WEAPONS[1]) * atkFromPower(2 * orbValue(lv));
+function expectedFire(stage) {
+  const L = recLvF(stage), a = Math.floor(L), b = Math.min(MAX_TIER, a + 1), f = L - a;
+  return fireAtLv(a) ** (1 - f) * fireAtLv(b) ** f; // 단계 사이는 부드럽게 이어줌
 }
-// 보스 체력: 그 스테이지 난이도(일반 적 체력 곡선)보다 이 배율만큼 더 단단함
+// 적 수가 늘어난 만큼 한 마리 체력을 덜어줌 (1이면 웨이브 전체 체력이 화력과 똑같이 오름. 1보다 작으면 수가 많을수록 조금씩 더 버거움)
+const HP_COUNT_WEIGHT = 0.95;
+const LATE_HP_GROWTH = 1.05; // 15단계에 도달한 뒤(26스테이지~)에는 스테이지마다 이만큼씩 계속 단단해짐
+const lateHp = stage => LATE_HP_GROWTH ** Math.max(0, stage - 26);
+const hpMult = stage => ENEMY_HP_SCALE * expectedFire(stage) * lateHp(stage) / (waveSize(stage, 0) / waveSize(1, 0)) ** HP_COUNT_WEIGHT;
+// 보스 체력: 예상 화력 기준 (적 수로 덜어주지 않음) × 이 배율
 const BOSS_HP_MULT = 3.0;
-const bossHpMult = stage => hpMult(stage) * BOSS_HP_MULT;
+const bossHpMult = stage => ENEMY_HP_SCALE * expectedFire(stage) * lateHp(stage) * BOSS_HP_MULT;
 // 멀리서 쏘기 방지: 보스와 이 거리(px) 안에서 쏘면 피해 100%, 멀어질수록 줄어 BOSS_FAR_DIST 이상이면 BOSS_FAR_DMG 배만 들어감
 const BOSS_NEAR_DIST = 380, BOSS_FAR_DIST = 760, BOSS_FAR_DMG = 0.35;
 const bossRangeFactor = e => {
@@ -452,11 +459,8 @@ const MAX_ALIVE = 70;                                       // 동시에 필드�
 const spawnGap = stage => Math.max(0.1, 0.55 - stage * 0.025);
 const spawnBurst = stage => 1 + Math.floor(stage / 6);
 // 권장 전투력: 적이 1스테이지보다 단단해진 만큼을 (권장 무기의 화력 증가)로 나눈 나머지를 공격력으로 채우는 데 필요한 전투력
-const recommendPower = stage => {
-  const lv = recommendLv(stage);
-  const needAtk = (hpMult(stage) / hpMult(1)) / (weaponDps(WEAPONS[lv]) / weaponDps(WEAPONS[1]));
-  return Math.round(Math.max(2 * orbValue(lv), powerForAtk(needAtk)));
-};
+// 권장 전투력: 그 스테이지 예상 단계(소수) 과립 2개의 가치. 적 체력이 이 화력에 맞춰져 있음 (15단계 이후는 기억 강화로 버팀)
+const recommendPower = stage => Math.round(2 * ORB_VALUE_STEP ** (recLvF(stage) - 1));
 // 권장 무기 단계: 적 체력이 가파르게 오르는 14스테이지까지 Lv12, 그 뒤 4스테이지마다 +1 (26스테이지 무렵 Lv15)
 const recommendLv = stage => Math.min(MAX_TIER, stage <= 14 ? 1 + Math.round((stage - 1) * 11 / 13) : 12 + Math.floor((stage - 14) / 4));
 const isBossStage = stage => stage % 5 === 0;
@@ -3147,6 +3151,7 @@ function endBattle(win) {
     if ((G.stage - 1) % CYCLE_LEN === 0) lines.push(...startNewCycle());
   } else {
     reward = 5;
+    G.items.small = (G.items.small || 0) + 1; // 패배 위로: 리포좀 1개
   }
   G.drops += reward;
   save();
@@ -3154,7 +3159,7 @@ function endBattle(win) {
   const show = () => showOverlay(
     win ? 'VICTORY' : 'DEFEAT',
     win ? `STAGE ${B.stage} 클리어!<br>보상: 과립 <b>+${reward}</b>${atp}${lines.length ? '<br>' + lines.join('<br>') : ''}`
-        : `STAGE ${B.stage} 실패 (WAVE ${B.wave + 1})<br>위로 보상: 과립 <b>+${reward}</b>${atp}<br><span style="opacity:.7">체력이 바닥났습니다. 리포좀을 쓰거나 자연 회복을 기다린 뒤,<br>합성실에서 더 강해져서 다시 도전하세요</span>`,
+        : `STAGE ${B.stage} 실패 (WAVE ${B.wave + 1})<br>위로 보상: 과립 <b>+${reward}</b> · ${ITEMS.small.icon} ${ITEMS.small.name} <b>+1</b>${atp}<br><span style="opacity:.7">체력이 바닥났습니다. 리포좀을 쓰거나 자연 회복을 기다린 뒤,<br>합성실에서 더 강해져서 다시 도전하세요</span>`,
     '메인으로', () => setScreen('hub'),
     win ? '#5ef0c0' : '#ff5e7a'
   );
