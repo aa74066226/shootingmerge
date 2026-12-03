@@ -436,6 +436,7 @@ const ASSET_PATHS = {
   bullet: '', enemy_bullet: '',         // bullet: 오른쪽을 향한 탄 (진행 방향으로 회전됨)
   item_small: '', item_large: '',       // 리포좀 (전투 드롭 / 합성실 / HUD 공용)
   item_atp: '',                         // 전투 중 떨어지는 ATP
+  skill_pierce: '',                     // 퍼포린 창 그림 (오른쪽을 향한 창, 가로로 긴 PNG). 넣으려면 'assets/skills/pierce.png' 처럼 경로를 적기
   // 전투 — 공통 필드 (지역별 그림이 없을 때 쓰임)
   floor: '', obstacle_box: '', obstacle_pillar: '',
   bg_far: '', bg_mid: '',               // 원경: far = 가장 먼 층, mid = 중간 층 (투명 PNG). 지역별은 bg_far_<지역>
@@ -481,7 +482,8 @@ const SHEET_LAYOUT = { cols: 4, rows: 2, frames: 8 };   // 모든 시트의 기�
 const SHEET_LAYOUT_OVERRIDE = {
   // 위 줄 캐릭터가 아래 줄보다 7px 낮게 그려져 있음 (위 줄 발끝은 129, 아래 줄은 122) → 둘 다 124에 맞춤
   'player/move_attack': { scale: 110 / 118, dy: [-5, -5, -5, -5, 2, 2, 2, 2], cutTop: [0, 0, 0, 0, 3, 3, 3, 3] },
-  'player/move': { scale: 110 / 105 },
+  // 걷기는 칸마다 머리 중심이 57.8~65.1로 흔들려서 63에 맞춤 (65.1·57.8·61.3·60.8·63.9·58.9·61.2·61.9)
+  'player/move': { scale: 110 / 105, dx: [-2, 5, 2, 2, -1, 4, 2, 1] },
   // 대기(attack.png 7번)·제자리 공격(idle.png 4번)은 몸 중심이 62.2·67.3이라 이동 공격(약 63)에 맞춤 → 상태가 바뀌어도 옆으로 튀지 않음
   'player/idle':   { dx: [0, 0, 0, 0, 0, 0, 0, 1] },
   'player/attack': { dx: [0, 0, 0, 0, -4, 0, 0, 0] },
@@ -831,16 +833,18 @@ function drawToasts(dt) {
 // ===================================================================
 const JW = 400, JH = 600, DANGER = 95, DROP_Y = 45;
 // 낙하 느낌 조절: 숫자가 작을수록 천천히 떨어짐 (1000 = 실제 지구 중력, 통 40×60cm 기준)
-const UNITS_PER_M = 380;
-const BOUNCE = 0.12;            // 바닥·벽 반발 계수 (0 = 안 튐, 1 = 완전 탄성)
-const ORB_BOUNCE = 0;           // 코어끼리 부딪힐 때 반발 계수 (0 = 튕기지 않고 얹힘)
+const UNITS_PER_M = 140;        // 통(400×600)에 비해 중력이 너무 세서 뚝 떨어지던 것을 완만하게 (위→바닥 약 0.9초)
+const BOUNCE = 0.2;             // 바닥·벽 반발 계수 (0 = 안 튐, 1 = 완전 탄성). 이 장르 공개 구현들의 값(0.2) 기준
+const ORB_BOUNCE = 0.1;         // 코어끼리 부딪힐 때 반발 계수 (떨어지는 과립에 맞은 과립이 튀어 오르지 않을 만큼만)
+const MERGE_GROW_TIME = 0.14;   // 합성된 과립이 반 크기에서 다 자라는 시간(초). 짧을수록 옆 과립을 세게 밀어냄
 const MERGE_REACH = 4;          // 같은 단계는 이만큼 떨어져 있어도 닿은 것으로 보고 바로 합성 (튕겨 나가기 전에 붙도록)
-const PUSH_KEEP = 0.3;          // 겹침을 풀며 밀어낸 거리 중 속도로 남기는 비율 (작을수록 밀려나도 튀어 오르지 않음)
+const PUSH_KEEP = 0.7;          // 합성된 과립이 커지며 옆 과립을 밀어낼 때, 밀어낸 거리 중 속도로 남기는 비율 ("팡" 하는 정도)
+const PUSH_KEEP_HIT = 0.2;      // 그 밖의 충돌(떨어지는 과립 등)로 겹침을 풀 때 남기는 비율. 낮을수록 맞은 과립이 튀어 오르지 않음
 // 구르기(구슬처럼 회전): 접촉면 마찰이 미끄러짐을 회전으로 바꿈. 0 = 미끄러짐만, 1 = 즉시 구름
-const ROLL_GRIP = 0.5;          // 코어끼리 접촉 마찰
-const FLOOR_GRIP = 0.6;         // 바닥·벽 접촉 마찰
+const ROLL_GRIP = 0.3;          // 코어끼리 접촉 마찰 (낮을수록 미끄러져 빈틈으로 잘 굴러 들어감)
+const FLOOR_GRIP = 0.4;         // 바닥·벽 접촉 마찰
 const ROLL_DAMP = 0.6;          // 구름 저항 (초당 회전 감쇠)
-const BOUNCE_MIN_SPEED = 320;   // 이보다 느린 충돌은 튕기지 않음
+const BOUNCE_MIN_SPEED = 120;   // 이보다 느린 충돌은 튕기지 않음 (쌓인 과립이 떨리지 않게)
 
 // 착지 순간 찌그러짐 애니메이션 (스쿼시 & 스트레치)
 function impact(o, speed) {
@@ -870,12 +874,12 @@ function tryDrop() {
 
 function physics(dt) {
   const SUB = 12, h = dt / SUB, GRAV = 9.8 * UNITS_PER_M;
-  const VMAX = 8000 * h, VUP = 260 * h; // 위로 튀는 속도 상한 (작은 바운스만 허용, 과한 튕김은 차단)
+  const VMAX = 8000 * h, VUP = 300 * h; // 위로 튀는 속도 상한 (작은 바운스·합성 밀림은 허용, 과한 튕김은 차단)
   const DRAG = 1 - 0.4 * h;            // 약한 공기저항
   const E = BOUNCE, VMIN = BOUNCE_MIN_SPEED * h; // 이 속도 이상으로 부딪힐 때만 튕김 (정지 상태 떨림 방지)
   const orbs = G.orbs;
   for (const o of orbs) {
-    if (o.grow < 1) o.grow = Math.min(1, o.grow + dt * 3.5);
+    if (o.grow < 1) o.grow = Math.min(1, o.grow + dt / MERGE_GROW_TIME);
     o.r = baseR(o) * (0.5 + 0.5 * o.grow);
   }
   // 고체 구(관성모멘트 2/5·m·r²)의 접촉 마찰. n = 중심→접촉점 방향, 속도는 서브스텝당 이동량 단위
@@ -904,8 +908,8 @@ function physics(dt) {
         if (same && d2 < (min + MERGE_REACH) ** 2) { mergeOrbs(a, b); break; } // 튕기기 전에 먼저 합성
         if (d2 >= min * min) continue;
         const d = Math.sqrt(d2) || 0.01, ov = min - d, nx = dx / d, ny = dy / d;
-        // 질량 = 부피(r³): 큰 코어는 작은 코어에 부딪혀도 거의 밀리지 않음
-        const ma = a.r ** 3, mb = b.r ** 3, tot = ma + mb;
+        // 질량 = 넓이(r², 2D 물리 엔진과 같은 방식): 큰 코어가 더 무겁지만, 부피(r³)로 할 때처럼 작은 코어를 튕겨 날려 보내지는 않음
+        const ma = a.r ** 2, mb = b.r ** 2, tot = ma + mb;
         // 반발: 빠르게 다가오며 부딪히면 법선 방향으로 튕겨냄 (코어끼리는 바닥보다 덜 튐)
         const rel = ((b.x - b.px) - (a.x - a.px)) * nx + ((b.y - b.py) - (a.y - a.py)) * ny;
         if (rel < -VMIN && a.grow >= 1 && b.grow >= 1) { // 합성으로 커지는 중인 코어는 튕기지 않음
@@ -924,7 +928,7 @@ function physics(dt) {
           b.w += 2.5 * P / (mb * b.r) / h;
         }
         // 겹침 풀기: 위치는 밀어내되 그 거리 대부분은 속도로 남기지 않음 (커지는 합성 코어에 밀려도 튀어 나가지 않게)
-        const ca = ov * (mb / tot), cb = ov * (ma / tot), lose = 1 - PUSH_KEEP;
+        const ca = ov * (mb / tot), cb = ov * (ma / tot), lose = 1 - (a.grow < 1 || b.grow < 1 ? PUSH_KEEP : PUSH_KEEP_HIT);
         a.x -= nx * ca; a.y -= ny * ca; a.px -= nx * ca * lose; a.py -= ny * ca * lose;
         b.x += nx * cb; b.y += ny * cb; b.px += nx * cb * lose; b.py += ny * cb * lose;
       }
@@ -2078,11 +2082,14 @@ function useSkill() {
   if (!B || mode !== 'battle' || B.paused || B.skill < 1) return;
   B.skill = 0; B.skillReady = false; markAttack(B.player);
   const p = B.player, w = B.weapon, base = w.dmg * B.atk, a = p.ang, sk = SKILLS[w.skill], col = sk.color;
-  const aim = screenToWorld(mouse.x, mouse.y), td = Math.max(60, Math.min(520, Math.hypot(aim.x - p.x, aim.y - p.y)));
+  // 스킬 탄도 총구 끝에서 (사방으로 퍼지는 '그물 폭발'만 몸 중심에서). td = 총구 → 커서까지 거리 (폭발탄이 커서 위치에서 터지도록)
+  const m = B.muzzle || { x: p.x, y: p.y }, core = playerHit();
+  const aim = screenToWorldZ(mouse.x, mouse.y, BULLET_Z), td = Math.max(60, Math.min(520, Math.hypot(aim.x - m.x, aim.y - m.y)));
   const shot = (ang, o) => B.bullets.push(Object.assign({
-    x: p.x + Math.cos(ang) * 18, y: p.y + Math.sin(ang) * 18, vx: Math.cos(ang) * o.speed, vy: Math.sin(ang) * o.speed,
+    x: w.skill === 'nova' ? core.x : m.x, y: w.skill === 'nova' ? core.y : m.y, vx: Math.cos(ang) * o.speed, vy: Math.sin(ang) * o.speed,
     hit: new Set(), skill: true, kind: 'skill_' + w.skill, pierce: 0, life: 1.2, color: col }, o));
-  if (w.skill === 'pierce') shot(a, { speed: 1150, r: 13, dmg: base * 10, pierce: 999, ghost: true, life: 1.6, kb: 240 });
+  // 창: 판정 반지름 13→24 (그림은 drawSpear). 맞은 적은 크게 밀려나며(kb) 잠깐 멈춤(stun, 보스는 짧게)
+  if (w.skill === 'pierce') shot(a, { speed: 1150, r: 24, dmg: base * 10, pierce: 999, ghost: true, life: 1.6, kb: 750, stun: 0.6, impact: true });
   else if (w.skill === 'bleed') for (let i = 0; i < 7; i++) shot(a + (i / 6 - 0.5) * 0.7, { speed: 820, r: 6, dmg: base * 1.5, pierce: 2, bleed: { t: 4, dps: base * 2.5 } });
   else if (w.skill === 'flash') shot(a, { speed: 700, r: 8, dmg: 0, life: td / 700, boom: { radius: 280, dmg: base * 2, stun: 3, flash: true } });
   else if (w.skill === 'blast') shot(a, { speed: 760, r: 10, dmg: 0, life: td / 760, boom: { radius: 175, dmg: base * 12, kb: 380 } });
@@ -2134,14 +2141,17 @@ function bBurst(x, y, color, n, spd) {
 }
 
 function fire() {
-  const p = B.player, w = B.weapon, ang = p.ang, c = playerHit(); // 몸 중심에서 발사
+  const p = B.player, w = B.weapon;
   markAttack(p);
+  // 공격 자세(팔을 뻗음)로 바뀐 뒤의 총구 끝에서 발사 → 첫 발도 화면에 보이는 총구와 일치
+  const gun = playerGunPose(), c = screenToWorldZ(gun.mx, gun.my, BULLET_Z), ang = Math.atan2(Math.sin(gun.sa) / TILT, Math.cos(gun.sa));
+  p.ang = ang; B.muzzle = c;
   for (let i = 0; i < w.shots; i++) {
     const f = w.shots > 1 ? i / (w.shots - 1) - 0.5 : 0;
     const a = ang + f * w.spread, off = f * w.parallel;
     B.bullets.push({
-      x: c.x + Math.cos(ang) * 18 + Math.cos(ang + Math.PI / 2) * off,
-      y: c.y + Math.sin(ang) * 18 + Math.sin(ang + Math.PI / 2) * off,
+      x: c.x + Math.cos(ang + Math.PI / 2) * off,
+      y: c.y + Math.sin(ang + Math.PI / 2) * off,
       vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, r: w.size,
       dmg: w.dmg * B.atk, pierce: w.pierce + (B.skin.ability === 'sharp' ? 1 : 0), life: 1.2, hit: new Set(), kind: 'shot',
     });
@@ -2221,8 +2231,10 @@ function updateBattle(dt) {
   updateCamera(dt);
 
   // 조준: 마우스 화면 좌표 → 월드 좌표
-  const aim = screenToWorld(mouse.x, mouse.y), core = playerHit(); // 몸 중심에서 조준 (탄도 몸 중심에서 나감)
-  p.ang = Math.atan2(aim.y - core.y, aim.x - core.x);
+  // 조준: 화면에 보이는 손 → 커서 방향 그대로. 탄은 총구 끝에서 이 방향으로 나가 커서 위를 지나감
+  const gun = playerGunPose();
+  p.ang = Math.atan2(Math.sin(gun.sa) / TILT, Math.cos(gun.sa)); // 화면 방향 → 바닥 좌표 방향 (쿼터뷰라 세로를 TILT로 나눔)
+  B.muzzle = screenToWorldZ(gun.mx, gun.my, BULLET_Z);
   // 사격: 클릭하면 한 발, 누르고 있으면 연사 (발사 간격은 무기 연사력)
   p.cd = Math.max(0, p.cd - dt);
   if (p.cd <= 0 && (mouse.down || p.queued)) { fire(); p.cd = B.weapon.rate * B.rateMul; p.queued = false; }
@@ -2263,6 +2275,8 @@ function updateBattle(dt) {
         b.hit.add(e);
         const bl = Math.hypot(b.vx, b.vy) || 1, kb = b.kb || 60;
         if (b.bleed) { e.bleedDps = Math.max(e.bleedT > 0 ? e.bleedDps : 0, b.bleed.dps); e.bleedT = b.bleed.t; }
+        if (b.stun) e.stun = Math.max(e.stun || 0, e.type === 'boss' ? b.stun * 0.4 : b.stun); // 맞은 적이 잠깐 멈춤
+        if (b.impact) { bBurst(e.x, e.y, b.color, 18, 320); shake = Math.max(shake, 7); } // 꿰뚫는 순간 파편·화면 흔들림
         damageEnemy(e, b.dmg, { gain: !b.skill, kind: b.kind || 'shot', pierce: b.pierce, ghost: !!b.ghost, kx: b.vx / bl * kb, ky: b.vy / bl * kb });
         if (b.pierce-- <= 0) { b.dead = true; break; }
       }
@@ -2543,15 +2557,38 @@ function playerAction(p) {
   return ['idle', now];
 }
 
+// 탄이 그려지는 높이(px). 화면 좌표 → 이 높이에 그려지는 탄의 바닥 좌표
+const BULLET_Z = 14;
+const screenToWorldZ = (sx, sy, z) => ({ x: sx - W / 2 + B.cam.x, y: (sy + z - H / 2) / TILT + B.cam.y });
+// 주인공이 무기를 든 모습 (화면 좌표): 손 위치, 무기 각도(손 → 커서), 총구 끝. 그리기·조준·발사가 모두 이 값을 씀
+//  → 화면에 보이는 총구에서 탄이 나가 커서 위를 지나감
+function playerGunPose() {
+  const p = B.player, A = PLAYER_ANIM, [action, el] = playerAction(p), [sh, act] = pickSheet('player', action);
+  const gx = toSX(p.x), gy = toSY(p.y), h = A.height;
+  if (!sh) { // 그림이 없을 때(기본 도형): 몸 중심에서 18px 앞
+    const hx = gx, hy = toSY(p.y, p.r + 4), sa = Math.atan2(mouse.y - hy, mouse.x - hx);
+    return { sh, act, el, gx, gy, h, flip: false, directional: false, mo: NO_MOTION, hx, hy, sa, wl: 0, mx: hx + Math.cos(sa) * 18, my: hy + Math.sin(sa) * 18 };
+  }
+  const directional = A.mode === 'direction' && (act === 'idle' || act === 'move');
+  const flip = !directional && A.flip && mouse.x < gx;              // 커서가 몸 왼쪽이면 왼쪽을 봄
+  const mo = directional ? NO_MOTION : bodyMotion(act, el);          // 숨쉬기·공격 반동 (무기도 몸을 따라 움직임)
+  const hand0 = animSpec('player', act).hand || { x: A.handX, y: A.handY }, hs = sh.scale || 1; // 동작마다 손 위치가 다름 (공격 = 뻗은 손끝)
+  const hand = { x: hand0.x * hs, y: hand0.y * hs };                 // 시트 크기 배율만큼 손 위치도
+  const hx = gx + (flip ? -1 : 1) * (hand.x * (1 - mo.sq) - mo.push) * h, hy = gy - (hand.y * (1 + mo.sq + mo.sy) + mo.lift) * h;
+  const sa = Math.atan2(mouse.y - hy, mouse.x - hx), wl = h * A.weaponLenBattle;
+  // 총구 = 무기 그림의 앞쪽 끝 (drawWeaponAt 이 손에서 -0.3 ~ +0.7 길이로 그림)
+  return { sh, act, el, gx, gy, h, flip, directional, mo, hx, hy, sa, wl, mx: hx + Math.cos(sa) * wl * 0.7, my: hy + Math.sin(sa) * wl * 0.7 };
+}
+
 function drawPlayer() {
   const p = B.player;
   const [action, el] = playerAction(p);
   if (action !== 'death' && action !== 'hit' && p.inv > 0 && Math.floor(p.inv * 14) % 2 === 0) return; // 무적 깜빡임
-  const sa = screenAngle(p.ang);
+  const gun = playerGunPose(), sa = gun.sa;
   let sx = toSX(p.x), sy = toSY(p.y, p.r + 4);
-  const [sh, act] = pickSheet('player', action);
+  const { sh, act } = gun;
   if (sh) { // 애니메이션 시트 (assets/player/동작.png)
-    const A = PLAYER_ANIM, h = A.height, gx = toSX(p.x), gy = toSY(p.y);
+    const A = PLAYER_ANIM, h = A.height, gx = gun.gx, gy = gun.gy;
     // 발밑 고리: 무기 색 (스킨을 끼면 스킨 색 테두리)
     if (!p.deadAt) {
       ctx.strokeStyle = B.color; ctx.lineWidth = 2; ctx.globalAlpha = 0.7;
@@ -2560,14 +2597,9 @@ function drawPlayer() {
       if (G.skin !== 'basic') { ctx.strokeStyle = B.skin.color; ctx.beginPath(); ctx.ellipse(gx, gy, rr * 1.6, rr * 1.6 * TILT * 0.6, 0, 0, Math.PI * 2); ctx.stroke(); }
       ctx.globalAlpha = 1;
     }
-    const directional = A.mode === 'direction' && (act === 'idle' || act === 'move');
-    const flip = !directional && A.flip && Math.cos(sa) < 0;
+    const { directional, flip, mo, hx, hy, wl } = gun;
     const f = directional ? dirFrame(sa) : animFrame(sh, act, el, 'player');
-    // 무기: 손 위치에서 조준 방향으로 (위를 겨누면 몸 뒤에)
-    const mo = directional ? NO_MOTION : bodyMotion(act, el); // 제자리 뛰기·공격 반동 (무기도 몸을 따라 움직임)
-    const hand0 = animSpec('player', act).hand || { x: A.handX, y: A.handY }, hs = sh.scale || 1; // 동작마다 손 위치가 다를 수 있음 (공격 = 뻗은 손끝)
-    const hand = { x: hand0.x * hs, y: hand0.y * hs };                                                // 시트 크기 배율만큼 손 위치도
-    const hx = gx + (flip ? -1 : 1) * (hand.x * (1 - mo.sq) - mo.push) * h, hy = gy - (hand.y * (1 + mo.sq + mo.sy) + mo.lift) * h, wl = h * A.weaponLenBattle;
+    // 무기: 손 위치에서 커서 방향으로 (위를 겨누면 몸 뒤에)
     const behind = Math.sin(sa) < -0.35;
     if (!p.deadAt && behind) drawWeaponAt(B.wt, hx, hy, wl, sa);
     drawFrame(sh, f, gx, gy, h, A.footY, flip, A.pixelArt, mo);
@@ -2604,6 +2636,28 @@ function drawPlayerShape(sx, sy, sa) {
   ctx.beginPath(); ctx.arc(sx, sy, p.r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
   if (G.skin !== 'basic') { ctx.strokeStyle = '#ffffffaa'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx, sy, p.r - 3, 0, Math.PI * 2); ctx.stroke(); }
   ctx.fillStyle = B.color; ctx.beginPath(); ctx.arc(sx, sy, 5, 0, Math.PI * 2); ctx.fill();
+}
+
+// 퍼포린 창 (특수스킬): 진행 방향을 향한 뾰족한 창 + 뒤로 남는 빛 꼬리
+// ASSET_PATHS.skill_pierce 에 그림(오른쪽을 향한 창)을 지정하면 그걸 쓰고, 없으면 아래 도형으로 그림
+const SPEAR = { len: 150, width: 34 }; // 화면에 그릴 창 길이·폭(px). 판정 반지름은 useSkill 의 r
+function drawSpear(b, sx, sy, col) {
+  const ang = screenAngle(Math.atan2(b.vy, b.vx)), L = SPEAR.len, Wd = SPEAR.width;
+  ctx.save(); ctx.translate(sx, sy); ctx.rotate(ang);
+  // 빛 꼬리 (창 뒤쪽으로 길게 흐려짐)
+  const tail = ctx.createLinearGradient(-L * 1.4, 0, -L * 0.2, 0);
+  tail.addColorStop(0, col + '00'); tail.addColorStop(1, col + '88');
+  ctx.fillStyle = tail; ctx.beginPath(); ctx.moveTo(-L * 1.4, 0); ctx.lineTo(-L * 0.2, -Wd * 0.32); ctx.lineTo(-L * 0.2, Wd * 0.32); ctx.closePath(); ctx.fill();
+  if (IMG.skill_pierce) { const im = IMG.skill_pierce, h = L * im.height / im.width; ctx.drawImage(im, -L * 0.55, -h / 2, L, h); ctx.restore(); return; }
+  ctx.shadowColor = col; ctx.shadowBlur = 24;
+  // 자루
+  ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(-L * 0.55, -Wd * 0.12, L * 0.62, Wd * 0.24, Wd * 0.12); ctx.fill();
+  // 날 (마름모꼴로 뾰족하게)
+  ctx.beginPath(); ctx.moveTo(L * 0.45, 0); ctx.lineTo(L * 0.05, -Wd * 0.5); ctx.lineTo(-L * 0.05, 0); ctx.lineTo(L * 0.05, Wd * 0.5); ctx.closePath(); ctx.fill();
+  // 날 가운데 밝은 심지
+  ctx.shadowBlur = 0; ctx.fillStyle = '#ffffffdd';
+  ctx.beginPath(); ctx.moveTo(L * 0.4, 0); ctx.lineTo(L * 0.06, -Wd * 0.16); ctx.lineTo(-L * 0.45, 0); ctx.lineTo(L * 0.06, Wd * 0.16); ctx.closePath(); ctx.fill();
+  ctx.restore();
 }
 
 function drawPickup(it) {
@@ -2709,6 +2763,7 @@ function renderBattle() {
   }
   for (const b of B.bullets) {
     const sx = toSX(b.x), sy = toSY(b.y, 14), col = b.color || B.color;
+    if (b.kind === 'skill_pierce') { drawSpear(b, sx, sy, col); continue; } // 퍼포린 창: 뾰족한 창 모양
     ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = b.skill ? 22 : 10;
     if (b.skill || !sprite('bullet', sx, sy, b.r * 3, b.r * 3, screenAngle(Math.atan2(b.vy, b.vx)))) { ctx.beginPath(); ctx.arc(sx, sy, b.r, 0, Math.PI * 2); ctx.fill(); }
   }
