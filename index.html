@@ -204,17 +204,19 @@ const ORBS = [null,
 
 // 무기 = 합성실에서 가장 높은 과립 단계 (면역 물질)
 // skill = 특수스킬 (SKILLS 참고). 공격으로 게이지를 채우면 사용 가능
+// 단계마다 화력(피해×발수÷간격)이 약 1.7배씩 고르게 오르도록 조정 (예전엔 합성 한 번에 최대 2.5배씩 뛰었음)
 const WEAPONS = [null,
-  { name: '리소자임',       rate: 0.34, dmg: 1.0, shots: 1,  spread: 0,    parallel: 0,  pierce: 0, speed: 620, size: 4,   skill: 'pierce' },
-  { name: '디펜신',         rate: 0.20, dmg: 1.0, shots: 1,  spread: 0,    parallel: 0,  pierce: 0, speed: 680, size: 4,   skill: 'bleed' },
-  { name: '항체',           rate: 0.20, dmg: 1.2, shots: 2,  spread: 0,    parallel: 14, pierce: 0, speed: 700, size: 4.5, skill: 'flash' },
-  { name: '활성산소',       rate: 0.22, dmg: 1.3, shots: 3,  spread: 0.36, parallel: 0,  pierce: 0, speed: 700, size: 5,   skill: 'blast' },
-  { name: '퍼포린',         rate: 0.20, dmg: 1.5, shots: 3,  spread: 0.36, parallel: 0,  pierce: 2, speed: 760, size: 5.5, skill: 'pierce' },
-  { name: '그랜자임',       rate: 0.15, dmg: 1.7, shots: 5,  spread: 0.62, parallel: 0,  pierce: 2, speed: 780, size: 6,   skill: 'bleed' },
-  { name: '보체 연쇄',      rate: 0.10, dmg: 2.0, shots: 7,  spread: 0.95, parallel: 0,  pierce: 3, speed: 820, size: 6.5, skill: 'flash' },
-  { name: '사이토카인 폭풍', rate: 0.09, dmg: 2.3, shots: 9,  spread: 1.2,  parallel: 0,  pierce: 4, speed: 860, size: 7,   skill: 'blast' },
-  { name: 'NET 방출',       rate: 0.07, dmg: 2.7, shots: 11, spread: 1.5,  parallel: 0,  pierce: 6, speed: 900, size: 7.5, skill: 'nova' },
+  { name: '리소자임',       rate: 0.34, dmg: 1.0,  shots: 1,  spread: 0,    parallel: 0,  pierce: 0, speed: 620, size: 4,   skill: 'pierce' },
+  { name: '디펜신',         rate: 0.22, dmg: 1.1,  shots: 1,  spread: 0,    parallel: 0,  pierce: 0, speed: 680, size: 4,   skill: 'bleed' },
+  { name: '항체',           rate: 0.22, dmg: 0.95, shots: 2,  spread: 0,    parallel: 14, pierce: 0, speed: 700, size: 4.5, skill: 'flash' },
+  { name: '활성산소',       rate: 0.22, dmg: 1.05, shots: 3,  spread: 0.36, parallel: 0,  pierce: 0, speed: 700, size: 5,   skill: 'blast' },
+  { name: '퍼포린',         rate: 0.20, dmg: 1.4,  shots: 3,  spread: 0.36, parallel: 0,  pierce: 2, speed: 760, size: 5.5, skill: 'pierce' },
+  { name: '그랜자임',       rate: 0.16, dmg: 1.3,  shots: 5,  spread: 0.62, parallel: 0,  pierce: 2, speed: 780, size: 6,   skill: 'bleed' },
+  { name: '보체 연쇄',      rate: 0.12, dmg: 1.2,  shots: 7,  spread: 0.95, parallel: 0,  pierce: 3, speed: 820, size: 6.5, skill: 'flash' },
+  { name: '사이토카인 폭풍', rate: 0.10, dmg: 1.3,  shots: 9,  spread: 1.2,  parallel: 0,  pierce: 4, speed: 860, size: 7,   skill: 'blast' },
+  { name: 'NET 방출',       rate: 0.09, dmg: 1.6,  shots: 11, spread: 1.5,  parallel: 0,  pierce: 6, speed: 900, size: 7.5, skill: 'nova' },
 ];
+const weaponDps = w => w.dmg * w.shots / w.rate; // 무기 화력 (모든 탄이 맞았을 때 초당 피해, 공격력 1 기준)
 
 // 특수스킬. 피해량은 (무기 피해 × 공격력) 기준 배수
 const SKILLS = {
@@ -232,11 +234,11 @@ const SKILL_GAIN_BOSS = 0.8;  // 보스는 체력이 커서 따로
 // family = 병원균 계열. 그 계열 보스를 물리치면 '항원 기억' → 이후 그 계열 적이 50% 확률로 ATP를 떨굼
 const ENEMIES = {
   grunt:     { name: '구균',         family: 'staph',  r: 14, hp: 2,   speed: 68,  color: '#ff5d6c', minStage: 1, weight: s => Math.max(3, 11 - s * 0.7) },
-  bomber:    { name: '독소균',       family: 'staph',  r: 14, hp: 1.6, speed: 80,  color: '#ff7a2e', minStage: 2, weight: s => Math.min(3, 0.8 + (s - 2) * 0.5), start: 'charge', blast: 95, fuse: 0.75 },
+  bomber:    { name: '독소균',       family: 'staph',  r: 14, hp: 1.6, speed: 80,  color: '#ff7a2e', minStage: 2, weight: s => Math.min(3, 0.8 + (s - 2) * 0.5), start: 'charge', blast: 115, fuse: 0.75 },
   runner:    { name: '편모균',       family: 'super',  r: 10, hp: 1.5, speed: 135, color: '#ffb84d', minStage: 2, weight: 3 },
   ambusher:  { name: '잠복 바이러스', family: 'virus',  r: 13, hp: 2.5, speed: 75,  color: '#7dff8a', minStage: 2, weight: s => Math.min(4, (s - 1) * 0.9), spawn: 'ambush', start: 'lurk' },
-  shooter:   { name: '외독소균',     family: 'pseudo', r: 15, hp: 3,   speed: 58,  color: '#4de8ff', minStage: 3, weight: 2, range: 260, fire: 3.0, bulletSpeed: 190 },
-  sniper:    { name: '필름균',       family: 'pseudo', r: 14, hp: 3,   speed: 70,  color: '#ffe066', minStage: 3, weight: s => Math.min(4, (s - 2) * 0.8), range: 560, bulletSpeed: 270, start: 'move' },
+  shooter:   { name: '외독소균',     family: 'pseudo', r: 15, hp: 3,   speed: 58,  color: '#4de8ff', minStage: 3, weight: 2, range: 360, fire: 3.0, bulletSpeed: 190 },
+  sniper:    { name: '필름균',       family: 'pseudo', r: 14, hp: 3,   speed: 70,  color: '#ffe066', minStage: 3, weight: s => Math.min(4, (s - 2) * 0.8), range: 680, bulletSpeed: 270, start: 'move' },
   tank:      { name: '내성균',       family: 'super',  r: 26, hp: 12,  speed: 40,  color: '#b06cff', minStage: 4, weight: 1.2 },
   trickster: { name: '위장 바이러스', family: 'virus',  r: 13, hp: 3.5, speed: 85,  color: '#e08cff', minStage: 5, weight: s => Math.min(3.5, (s - 4) * 0.7), start: 'approach' },
   decoy:     { name: '위장 입자', r: 13, hp: 1,   speed: 85,  color: '#e08cff', minStage: 99, weight: 0 }, // 위장 바이러스·보스가 만드는 가짜 (한 대 맞으면 사라짐, 피해 없음)
@@ -314,6 +316,8 @@ const hasMut = k => !!(G && G.mutations && G.mutations.includes(k));
 
 // ---------- 면역 기억 ----------
 const ATP_DROP_CHANCE = 0.5;               // 기억한 계열의 적 처치 시 ATP 드롭 확률
+const EARLY_ATP_AMOUNT = 5;                // 아직 기억한 계열이 없을 때(처음 스테이지들) 전투마다 1번 보장되는 ATP 양
+const noMemoryYet = () => !Object.values(G.known || {}).some(Boolean);
 const atpDropAmount = cycle => cycle;      // 드롭 1번에 주는 ATP (주기가 오를수록 증가)
 const memoryReward = cycle => 1 + cycle;   // 보스 처치(스테이지 클리어) 시 기억 세포
 const DRIFT_CHANCE = 0.4;                  // 새 주기마다 기억한 계열이 '변종'(기억 회피, ATP 없음)이 될 확률
@@ -343,6 +347,12 @@ function hpMult(stage) {
   for (const [until, k] of HP_GROWTH) while (s < stage && s < until) { m *= k; s++; }
   return m;
 }
+// 보스 체력: 그 스테이지 난이도(일반 적 체력 곡선)보다 이 배율만큼 더 단단함
+const BOSS_HP_MULT = 1.8;
+const bossHpMult = stage => hpMult(stage) * BOSS_HP_MULT;
+// 공격 범위: 적 탄 크기, 근접 적이 닿았다고 보는 여유 거리
+const ENEMY_BULLET_R = 6.5, BOSS_BULLET_R = 9, BOSS_BULLET_LIFE = 6.5;
+const ENEMY_REACH = 10;
 const ENEMY_SPEED_SCALE = 2.3; // 적 전체 이동속도 배율
 const ENEMY_SPEED_PER_STAGE = 0.04;  // 스테이지가 오를 때마다 적 이동속도 +4%
 const ENEMY_SPEED_STAGE_MAX = 1.4;   // 스테이지로 빨라지는 한계 (최대 1.4배)
@@ -381,8 +391,21 @@ const SKINS = {
              ability: 'gold', abilityDesc: '적 처치마다 ⚡+1 (보스 +40) · 과립 분해 ATP +30%' },
 };
 const skinOf = () => SKINS[(G && G.skin) || 'basic'] || SKINS.basic;
-const waveSize = (stage, wave) => Math.min(Math.floor(7 + stage * 2.5 + wave * 2), 45);
-const recommendPower = stage => Math.round(25 * hpMult(stage) ** 2);
+// 웨이브당 적 수: 스테이지마다 +4, 웨이브마다 +3 (예전 +2.5, 최대 45 → 지금 최대 140)
+const WAVE_BASE = 8, WAVE_PER_STAGE = 4, WAVE_PER_WAVE = 3, WAVE_MAX = 140;
+const waveSize = (stage, wave) => Math.min(Math.floor(WAVE_BASE + stage * WAVE_PER_STAGE + wave * WAVE_PER_WAVE), WAVE_MAX);
+const bossWaveSize = stage => Math.min(12 + stage, 60);    // 보스 웨이브에 함께 나오는 적 수
+const MAX_ALIVE = 70;                                       // 동시에 필드에 있을 수 있는 적 수 (넘으면 잠시 등장을 멈춤 · 성능용)
+// 등장 간격(초)과 한 번에 나오는 수: 스테이지가 오를수록 빠르고 많이
+const spawnGap = stage => Math.max(0.1, 0.55 - stage * 0.025);
+const spawnBurst = stage => 1 + Math.floor(stage / 6);
+// 권장 전투력: 권장 무기 단계 과립 2개 분량을 기준으로, 그 단계에 도달한 스테이지보다 적이 단단해진 만큼 더 필요
+const recommendPower = stage => {
+  const lv = recommendLv(stage);
+  const reached = lv <= 6 ? lv - 1 : 5 + 3 * (lv - 6); // 그 무기 단계가 권장되기 시작한 스테이지
+  const tougher = hpMult(stage) / hpMult(Math.max(1, reached));
+  return Math.round(2 * orbValue(lv) * Math.pow(tougher, 1 / ATK_EXP));
+};
 // 5스테이지 보스 ≈ Lv6 무기, 이후 3스테이지마다 +1
 const recommendLv = stage => Math.min(MAX_TIER, stage <= 5 ? stage + 1 : 6 + Math.floor((stage - 5) / 3));
 const isBossStage = stage => stage % 5 === 0;
@@ -404,12 +427,16 @@ const mergeHealChance = tier => tier >= 7 ? 1 : tier === 6 ? 0.5 : tier === 5 ? 
 const mergeHealType = tier => tier >= 7 ? 'large' : 'small';
 const HEAL_R = 17;
 
+// 과립 가치 합(전투력) → 공격력. 예전 '1 + √전투력 ÷ 3' 은 합성 한 번에 너무 크게 올라서 완만하게
+const ATK_K = 0.3, ATK_EXP = 0.45;
+const atkFromPower = power => 1 + ATK_K * Math.pow(power, ATK_EXP);
+const powerForAtk = atk => Math.pow(Math.max(0, atk - 1) / ATK_K, 1 / ATK_EXP);
 function calcStats(orbs) {
   let power = 0, maxT = 0;
   for (const o of orbs) { if (o.heal) continue; power += orbValue(o.tier); maxT = Math.max(maxT, o.tier); }
   const wt = Math.max(1, maxT);
   const skinHp = G ? (skinOf().hp || 0) : 0; // 장착 스킨의 최대 체력 가감
-  return { power, wt, atk: 1 + Math.sqrt(power) / 3, hp: Math.max(1, 4 + Math.ceil(wt / 2) + skinHp + upg('hp')) };
+  return { power, wt, atk: atkFromPower(power), hp: Math.max(1, 4 + Math.ceil(wt / 2) + skinHp + upg('hp')) };
 }
 
 function rollTier() {
@@ -505,8 +532,9 @@ const PLAYER_ANIM = {
   //   hitTop ~ hitBottom = 캡슐이 덮는 세로 범위 (칸 안의 위치, 0 = 칸 맨 위, 1 = 맨 아래). 인간형 그림이면 머리 ~ 다리 쪽으로
   //   폭(반지름) = 기본 반지름(13) × hitScale
   //   쿼터뷰라 화면에서 그 높이에 보이는 바닥 지점으로 옮겨 판정. hitZ = 적 탄·적 몸이 그려지는 높이(px)
-  hitScale: 1.5, hitZ: 14,
-  hitTop: 0.35, hitBottom: 0.86,  // 얼굴(모자 아래) ~ 무릎
+  hitScale: 1.0, hitZ: 14,        // 적 탄에 맞는 폭 (1.5 → 1.0: 피격 범위가 넓다는 피드백 반영)
+  bodyScale: 1.5,                 // 적 몸이 다가올 수 있는 거리 (그림과 겹치지 않게, 피격 폭과 별개)
+  hitTop: 0.40, hitBottom: 0.84,  // 얼굴(모자 아래) ~ 무릎
   showHitbox: false,  // true 면 전투 화면에 피격 판정을 표시 (조정용)
   hubHeight: 230,     // 메인 화면에 그릴 높이(px, 창 크기에 따라 줄어듦)
   footY: 0.97,        // 칸 안에서 발(바닥에 닿는 곳)의 세로 위치. 0 = 칸 맨 위, 1 = 맨 아래
@@ -676,11 +704,14 @@ addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; }
 addEventListener('blur', () => { clearKeys(); if (mode === 'battle') B.paused = true; });
 document.addEventListener('visibilitychange', () => { if (document.hidden) clearKeys(); });
 addEventListener('contextmenu', clearKeys);
-cvs.addEventListener('contextmenu', e => e.preventDefault()); // 게임 화면 우클릭 = 과립 분해 (브라우저 메뉴 안 뜨게)
+cvs.addEventListener('contextmenu', e => e.preventDefault());
+cvs.addEventListener('auxclick', e => e.preventDefault()); // 휠클릭(가운데 버튼) 기본 동작(자동 스크롤·링크 열기) 막기 // 게임 화면 우클릭 = 과립 분해 (브라우저 메뉴 안 뜨게)
 addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
 cvs.addEventListener('mousedown', e => {
   mouse.x = e.clientX; mouse.y = e.clientY;
   if (e.button === 2 && mode === 'merge') { trySellOrb(); return; }
+  // 전투: 우클릭·휠클릭 = 특수스킬 (마우스 방향으로)
+  if ((e.button === 2 || e.button === 1) && mode === 'battle' && !B.paused) { e.preventDefault(); useSkill(); return; }
   if (e.button !== 0) return;
   if (mode === 'merge') { if (!tryCollectHeal()) tryDrop(); }
   else if (mode === 'battle' && !B.paused) {
@@ -1519,6 +1550,7 @@ function startBattle() {
     wave: 0, waves: 3, queue: [], spawnT: 0, spawnCount: 0, betweenT: 1.2, t: 0, paused: false,
     wt: st.wt, weapon: WEAPONS[st.wt], color: ORBS[st.wt].color, atk: st.atk * (skin.atk ?? 1) * memAtk(), rateMul: (skin.rate ?? 1) * memRate(), skin,
     skill: 0, skillReady: false, menu: false, flashT: 0, atpGained: 0,
+    kills: 0, freeAtpAt: noMemoryYet() ? 4 + Math.floor(Math.random() * 8) : -1, // 아직 기억한 계열이 없으면 이 번째 처치에서 ATP 1번 보장
     player: { x: px, y: py, r: 13, maxHp: st.hp, inv: 0, cd: 0, ang: 0, speed: playerSpeed(st.wt, skin), queued: false, moving: false, // 체력은 G.hp 를 그대로 사용
       shield: skin.ability === 'shield', shieldT: 0, dashT: 0, dashCd: 0, dx: 1, dy: 0 },
     cam: { x: px, y: py },
@@ -1535,7 +1567,7 @@ function buildWave(w) {
     .map(([k, d]) => [k, { weight: enemyWeight(d, s) }]);
   const total = pool.reduce((a, [, d]) => a + d.weight, 0);
   const boss = isBossStage(s) && w === B.waves - 1;
-  const count = boss ? 12 : waveSize(s, w);
+  const count = boss ? bossWaveSize(s) : waveSize(s, w);
   const list = boss ? ['boss'] : [];
   for (let i = 0; i < count; i++) {
     let r = Math.random() * total;
@@ -1586,7 +1618,7 @@ function spawnEnemy(type, opt = {}) {
     else if (n % 3 === 0) { variant = 'fast'; rMul = 0.8; spdMul = 1.5; }
   }
   const bd = type === 'boss' ? B.bossDef : null;
-  const hp = opt.hp ?? d.hp * hpMult(B.stage) * hpMul * (bd ? bd.hpMul : 1);
+  const hp = opt.hp ?? d.hp * (bd ? bossHpMult(B.stage) * bd.hpMul : hpMult(B.stage) * hpMul);
   const speed = Math.min(ENEMY_SPEED_MAX, d.speed * ENEMY_SPEED_SCALE * enemySpeedMult(B.stage) * spdMul);
   const e = { id: enemyId++, type, variant, x, y, r: (bd ? bd.r : d.r) * rMul, hp, maxHp: hp, speed, color: bd ? bd.color : d.color,
     kx: 0, ky: 0, flash: 0, slideT: 0, slideDir: Math.random() < 0.5 ? 1 : -1, fireT: (d.fire || 0) * Math.random() + 0.8,
@@ -1936,7 +1968,7 @@ function bossFire(e, d, aim, rs) {
       const n = e.raged ? 8 : 6;
       for (let i = 0; i < n; i++) {
         const a = Math.random() * Math.PI * 2, r = i === 0 ? 0 : 60 + Math.random() * 220;
-        B.marks.push({ x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, r: 72, t: 0, life: 1.1 + i * 0.08 });
+        B.marks.push({ x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, r: 100, t: 0, life: 1.1 + i * 0.08 });
       }
       break;
     }
@@ -1978,7 +2010,7 @@ function playerHit() {
     y1 = p.y - lift(A.height * (A.footY - A.hitTop));    // 캡슐 위쪽 끝 (화면 위 = 바닥 좌표에서 북쪽)
     y2 = p.y - lift(A.height * (A.footY - A.hitBottom)); // 캡슐 아래쪽 끝
   } else y1 = y2 = p.y - lift(p.r + 4);                   // 그림이 없으면 기본 도형 높이의 원
-  return { x: p.x, y: (y1 + y2) / 2, y1, y2, r: p.r * A.hitScale, body: p.r * 1.4 * A.hitScale };
+  return { x: p.x, y: (y1 + y2) / 2, y1, y2, r: p.r * A.hitScale, body: p.r * 1.4 * A.bodyScale };
 }
 // 캡슐 중심선에서 (px, py) 에 가장 가까운 점
 const hitNearest = (c, px, py) => ({ x: c.x, y: Math.max(c.y1, Math.min(c.y2, py)) });
@@ -1987,7 +2019,7 @@ function separateFromPlayer(e) {
   const c = playerHit(), n = hitNearest(c, e.x, e.y), minD = e.r + c.body;
   const dx = e.x - n.x, dy = e.y - n.y, d = Math.hypot(dx, dy) || 0.01;
   if (d < minD) { e.x = n.x + dx / d * minD; e.y = n.y + dy / d * minD; pushOut(e, e.r); }
-  return d < minD + 2;
+  return d < minD + ENEMY_REACH; // 몸이 닿기 조금 전부터 공격이 들어옴
 }
 
 // 자폭병 폭발. armed = 스스로 터짐(플레이어도 피해), 아니면 총에 맞아 터짐(주변 적만 피해)
@@ -2073,7 +2105,7 @@ function addSkill(v) {
   B.skill = Math.min(1, B.skill + v);
   if (B.skill >= 1 && !B.skillReady) {
     B.skillReady = true;
-    toast(`${SKILLS[B.weapon.skill].icon} ${SKILLS[B.weapon.skill].name} 준비 완료! (아이콘 클릭 / R)`, SKILLS[B.weapon.skill].color);
+    toast(`${SKILLS[B.weapon.skill].icon} ${SKILLS[B.weapon.skill].name} 준비 완료! (우클릭 · 휠클릭 / R)`, SKILLS[B.weapon.skill].color);
   }
 }
 
@@ -2179,7 +2211,9 @@ function markAttack(o) {
 
 function enemyShoot(e, ang, speed = 230, color) {
   markAttack(e);
-  B.eBullets.push({ x: e.x, y: e.y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed, r: 5, life: 5, color });
+  const boss = e.type === 'boss';
+  B.eBullets.push({ x: e.x, y: e.y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed,
+    r: boss ? BOSS_BULLET_R : ENEMY_BULLET_R, life: boss ? BOSS_BULLET_LIFE : 5, color });
 }
 
 function hurt(fromX, fromY) {
@@ -2204,6 +2238,11 @@ function hurt(fromX, fromY) {
 function dropLoot(e) {
   if (e.type === 'boss') B.pickups.push({ x: e.x, y: e.y, type: 'large', life: 25 });
   else if (Math.random() < (BATTLE_DROP[e.type] || 0)) B.pickups.push({ x: e.x, y: e.y, type: 'small', life: 12 });
+  // 처음 스테이지들(아직 기억한 계열이 없을 때): 전투마다 ATP 한 번은 떨어짐
+  if (!e.child && !e.minion && ++B.kills === B.freeAtpAt) {
+    B.pickups.push({ x: e.x, y: e.y, type: 'atp', amount: EARLY_ATP_AMOUNT, life: 15 });
+    bText(`${GOLD_ICON} ATP 발견!`, '#ffe066', 22, 0.9);
+  }
   // 항원 기억: 기억한 계열(변종 제외)은 50% 확률로 ATP
   if (e.family && G.known[e.family] && !e.drift && !e.child && Math.random() < ATP_DROP_CHANCE) {
     const a = Math.random() * Math.PI * 2;
@@ -2252,7 +2291,11 @@ function updateBattle(dt) {
     }
   } else if (B.queue.length) {
     B.spawnT -= dt;
-    if (B.spawnT <= 0) { spawnEnemy(B.queue.shift()); B.spawnT = Math.max(0.25, 0.6 - B.stage * 0.02); }
+    if (B.spawnT <= 0) {
+      const alive = B.enemies.filter(e => !e.dead).length;
+      for (let i = 0; i < spawnBurst(B.stage) && B.queue.length && alive + i < MAX_ALIVE; i++) spawnEnemy(B.queue.shift());
+      B.spawnT = spawnGap(B.stage);
+    }
   } else if (B.enemies.length === 0) {
     if (B.wave < B.waves - 1) { B.wave++; B.betweenT = 1.3; }
     else { endBattle(true); return; }
@@ -2844,7 +2887,7 @@ function renderBattle() {
     ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.font = 'bold 13px system-ui, "Malgun Gothic", sans-serif';
     ctx.fillStyle = sk.color; ctx.fillText(`${sk.icon} ${sk.name}`, bx, by - 5);
     ctx.font = '13px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = '#aab4cc'; ctx.textAlign = 'right';
-    ctx.fillText(full ? '준비 완료!  클릭 / R' : `${Math.floor(B.skill * 100)}%`, bx + bw, by - 5);
+    ctx.fillText(full ? '준비 완료!  우클릭 / 휠클릭 / R' : `${Math.floor(B.skill * 100)}%`, bx + bw, by - 5);
     ctx.fillStyle = '#0b0e17cc'; ctx.strokeStyle = full ? sk.color : '#2a3450'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 7); ctx.fill(); ctx.stroke();
     if (B.skill > 0) {
