@@ -187,34 +187,47 @@
 // ===================================================================
 //  DATA — 확장은 주로 이 테이블들을 고치면 됩니다
 // ===================================================================
-const MAX_TIER = 9;
+const MAX_TIER = 15;
 
 // 합성실(골수) 과립 — 호중구 안에서 무기를 담는 주머니. r = 물리 반지름, 합성실 좌표 기준
+// 15단계까지 통(가로 400)에 들어가도록 단계마다 반지름 약 1.17배 (1~9단계 이름·그림은 그대로)
 const ORBS = [null,
-  { name: '미세소포',   r: 15, color: '#8ab4ff' },
-  { name: '분비소포',   r: 20, color: '#5ef0c0' },
-  { name: '젤라틴 과립', r: 26, color: '#ffe066' },
-  { name: '특이 과립',  r: 33, color: '#ff9f43' },
-  { name: '아주르 과립', r: 41, color: '#ff5e7a' },
-  { name: '리소좀',     r: 50, color: '#c77dff' },
-  { name: '식포',       r: 60, color: '#4dd2ff' },
-  { name: '식용해소체', r: 71, color: '#ffc2e8' },
-  { name: '분엽핵',     r: 83, color: '#ffffff' },
+  { name: '미세소포',     r: 11, color: '#8ab4ff' },
+  { name: '분비소포',     r: 13, color: '#5ef0c0' },
+  { name: '젤라틴 과립',  r: 15, color: '#ffe066' },
+  { name: '특이 과립',    r: 17.5, color: '#ff9f43' },
+  { name: '아주르 과립',  r: 20, color: '#ff5e7a' },
+  { name: '리소좀',       r: 24, color: '#c77dff' },
+  { name: '식포',         r: 28, color: '#4dd2ff' },
+  { name: '식용해소체',   r: 32, color: '#ffc2e8' },
+  { name: '분엽핵',       r: 38, color: '#ffffff' },
+  { name: '활성 분엽핵',  r: 44, color: '#7dffb0' },
+  { name: '탈과립 핵',    r: 51, color: '#ffd36a' },
+  { name: '염색질 응축체', r: 59, color: '#ff7ad9' },
+  { name: '면역 시냅스',  r: 69, color: '#7aa8ff' },
+  { name: '기억 핵',      r: 81, color: '#c8ff6a' },
+  { name: '호중구 정수',  r: 94, color: '#fff2a8' },
 ];
 
 // 무기 = 합성실에서 가장 높은 과립 단계 (면역 물질)
 // skill = 특수스킬 (SKILLS 참고). 공격으로 게이지를 채우면 사용 가능
-// 단계마다 화력(피해×발수÷간격)이 약 1.7배씩 고르게 오르도록 조정 (예전엔 합성 한 번에 최대 2.5배씩 뛰었음)
+// 15단계로 늘리면서 단계마다 화력(피해×발수÷간격)이 약 1.3배씩만 오르도록 약화 (공격력 증가까지 합쳐 단계당 약 1.6배)
 const WEAPONS = [null,
-  { name: '리소자임',       rate: 0.34, dmg: 1.0,  shots: 1,  spread: 0,    parallel: 0,  pierce: 0, speed: 620, size: 4,   skill: 'pierce' },
-  { name: '디펜신',         rate: 0.22, dmg: 1.1,  shots: 1,  spread: 0,    parallel: 0,  pierce: 0, speed: 680, size: 4,   skill: 'bleed' },
-  { name: '항체',           rate: 0.22, dmg: 0.95, shots: 2,  spread: 0,    parallel: 14, pierce: 0, speed: 700, size: 4.5, skill: 'flash' },
-  { name: '활성산소',       rate: 0.22, dmg: 1.05, shots: 3,  spread: 0.36, parallel: 0,  pierce: 0, speed: 700, size: 5,   skill: 'blast' },
-  { name: '퍼포린',         rate: 0.20, dmg: 1.4,  shots: 3,  spread: 0.36, parallel: 0,  pierce: 2, speed: 760, size: 5.5, skill: 'pierce' },
-  { name: '그랜자임',       rate: 0.16, dmg: 1.3,  shots: 5,  spread: 0.62, parallel: 0,  pierce: 2, speed: 780, size: 6,   skill: 'bleed' },
-  { name: '보체 연쇄',      rate: 0.12, dmg: 1.2,  shots: 7,  spread: 0.95, parallel: 0,  pierce: 3, speed: 820, size: 6.5, skill: 'flash' },
-  { name: '사이토카인 폭풍', rate: 0.10, dmg: 1.3,  shots: 9,  spread: 1.2,  parallel: 0,  pierce: 4, speed: 860, size: 7,   skill: 'blast' },
-  { name: 'NET 방출',       rate: 0.09, dmg: 1.6,  shots: 11, spread: 1.5,  parallel: 0,  pierce: 6, speed: 900, size: 7.5, skill: 'nova' },
+  { name: '리소자임',         rate: 0.34, dmg: 1.0,  shots: 1,  spread: 0,    parallel: 0,  pierce: 0, speed: 620, size: 4,   skill: 'pierce' },
+  { name: '디펜신',           rate: 0.28, dmg: 1.07, shots: 1,  spread: 0,    parallel: 0,  pierce: 0, speed: 680, size: 4,   skill: 'bleed' },
+  { name: '항체',             rate: 0.26, dmg: 0.65, shots: 2,  spread: 0,    parallel: 14, pierce: 0, speed: 700, size: 4.5, skill: 'flash' },
+  { name: '활성산소',         rate: 0.26, dmg: 0.56, shots: 3,  spread: 0.36, parallel: 0,  pierce: 0, speed: 700, size: 5,   skill: 'blast' },
+  { name: '퍼포린',           rate: 0.24, dmg: 0.67, shots: 3,  spread: 0.36, parallel: 0,  pierce: 2, speed: 760, size: 5,   skill: 'pierce' },
+  { name: '그랜자임',         rate: 0.22, dmg: 0.60, shots: 4,  spread: 0.5,  parallel: 0,  pierce: 2, speed: 780, size: 5.5, skill: 'bleed' },
+  { name: '보체 연쇄',        rate: 0.20, dmg: 0.57, shots: 5,  spread: 0.62, parallel: 0,  pierce: 2, speed: 800, size: 5.5, skill: 'flash' },
+  { name: '사이토카인 폭풍',   rate: 0.18, dmg: 0.66, shots: 5,  spread: 0.72, parallel: 0,  pierce: 3, speed: 820, size: 6,   skill: 'blast' },
+  { name: 'NET 방출',         rate: 0.16, dmg: 0.64, shots: 6,  spread: 0.82, parallel: 0,  pierce: 3, speed: 840, size: 6,   skill: 'pierce' },
+  { name: '인터페론 파동',     rate: 0.14, dmg: 0.62, shots: 7,  spread: 0.95, parallel: 0,  pierce: 3, speed: 860, size: 6.5, skill: 'bleed' },
+  { name: '막공격 복합체',     rate: 0.13, dmg: 0.66, shots: 8,  spread: 1.05, parallel: 0,  pierce: 4, speed: 870, size: 6.5, skill: 'flash' },
+  { name: '미엘로퍼옥시데이스', rate: 0.12, dmg: 0.70, shots: 9,  spread: 1.2,  parallel: 0,  pierce: 4, speed: 880, size: 7,   skill: 'blast' },
+  { name: '엘라스테이스',      rate: 0.11, dmg: 0.84, shots: 9,  spread: 1.25, parallel: 0,  pierce: 5, speed: 890, size: 7,   skill: 'pierce' },
+  { name: '칼프로텍틴',        rate: 0.10, dmg: 0.89, shots: 10, spread: 1.4,  parallel: 0,  pierce: 5, speed: 900, size: 7.5, skill: 'bleed' },
+  { name: '호중구 대폭발',     rate: 0.09, dmg: 0.95, shots: 11, spread: 1.5,  parallel: 0,  pierce: 6, speed: 920, size: 8,   skill: 'nova' },
 ];
 const weaponDps = w => w.dmg * w.shots / w.rate; // 무기 화력 (모든 탄이 맞았을 때 초당 피해, 공격력 1 기준)
 
@@ -390,7 +403,7 @@ const ENEMY_SPEED_MAX = 380;         // 어떤 적도 평소 이동속도가 이
 const enemySpeedMult = stage => Math.min(ENEMY_SPEED_STAGE_MAX, 1 + (stage - 1) * ENEMY_SPEED_PER_STAGE);
 
 // 플레이어 이동속도: 무기(최고 합성) 단계가 오를수록 빨라짐, 최대치 있음
-const PLAYER_SPEED_BASE = 250, PLAYER_SPEED_PER_LV = 14, PLAYER_SPEED_MAX = 400;
+const PLAYER_SPEED_BASE = 250, PLAYER_SPEED_PER_LV = 9, PLAYER_SPEED_MAX = 400; // 15단계면 376
 const playerSpeed = (wt, skin) => Math.min(PLAYER_SPEED_MAX, (PLAYER_SPEED_BASE + (wt - 1) * PLAYER_SPEED_PER_LV) * (skin.speed ?? 1));
 
 // 보스 공격 패턴. 보스마다 쓰는 패턴은 BOSSES.patterns, 같은 패턴은 연속으로 나오지 않음. 체력 50% 이하면 '분노'로 더 빠르고 촘촘해짐
@@ -438,17 +451,17 @@ const MAX_ALIVE = 70;                                       // 동시에 필드�
 // 등장 간격(초)과 한 번에 나오는 수: 스테이지가 오를수록 빠르고 많이
 const spawnGap = stage => Math.max(0.1, 0.55 - stage * 0.025);
 const spawnBurst = stage => 1 + Math.floor(stage / 6);
-// 권장 전투력: 권장 무기 단계 과립 2개 분량을 기준으로, 그 단계에 도달한 스테이지보다 적이 단단해진 만큼 더 필요
+// 권장 전투력: 적이 1스테이지보다 단단해진 만큼을 (권장 무기의 화력 증가)로 나눈 나머지를 공격력으로 채우는 데 필요한 전투력
 const recommendPower = stage => {
   const lv = recommendLv(stage);
-  const reached = lv <= 6 ? lv - 1 : 5 + 3 * (lv - 6); // 그 무기 단계가 권장되기 시작한 스테이지
-  const tougher = hpMult(stage) / hpMult(Math.max(1, reached));
-  return Math.round(2 * orbValue(lv) * Math.pow(tougher, 1 / ATK_EXP));
+  const needAtk = (hpMult(stage) / hpMult(1)) / (weaponDps(WEAPONS[lv]) / weaponDps(WEAPONS[1]));
+  return Math.round(Math.max(2 * orbValue(lv), powerForAtk(needAtk)));
 };
-// 5스테이지 보스 ≈ Lv6 무기, 이후 3스테이지마다 +1
-const recommendLv = stage => Math.min(MAX_TIER, stage <= 5 ? stage + 1 : 6 + Math.floor((stage - 5) / 3));
+// 권장 무기 단계: 적 체력이 가파르게 오르는 14스테이지까지 Lv12, 그 뒤 4스테이지마다 +1 (26스테이지 무렵 Lv15)
+const recommendLv = stage => Math.min(MAX_TIER, stage <= 14 ? 1 + Math.round((stage - 1) * 11 / 13) : 12 + Math.floor((stage - 14) / 4));
 const isBossStage = stage => stage % 5 === 0;
-const orbValue = tier => 3 ** (tier - 1); // 합성할수록 가치가 1.5배씩 오름
+const ORB_VALUE_STEP = 2.5;                                 // 합성 한 단계마다 과립 가치(전투력) 배율 (과립 2개 → 1개라 1.25배 이득)
+const orbValue = tier => Math.round(ORB_VALUE_STEP ** (tier - 1)); // 1·3·6·16·39·98…
 
 // 체력 & 회복 아이템 (리포좀 = 몸 밖에서 들어오는 약물 캡슐)
 const REGEN_MS = 60000, REGEN_AMOUNT = 0.5;   // 1분마다 반 하트 자동 회복 ('자가 재생' 강화로 빨라짐)
@@ -457,32 +470,36 @@ const ITEMS = {
   small: { name: '리포좀',        heal: 1, icon: '💊', color: '#ff8fb0', key: 'Q', price: 20 },
   large: { name: '고농축 리포좀', heal: 3, icon: '💖', color: '#ff4f8b', key: 'E', price: 50 },
 };
-// 재화(ATP = 세포의 에너지 화폐): 합성실의 과립을 우클릭으로 분해해서 얻음. 과립 가치(1·3·9·27…) × 이 배율
-// (저장 데이터 호환을 위해 변수 이름은 gold 그대로)
-const GOLD_ICON = '⚡', CUR = 'ATP', SELL_RATE = 1;
-const sellPrice = tier => Math.round(orbValue(tier) * SELL_RATE * (skinOf().ability === 'gold' ? 1.3 : 1));
+// 재화(ATP = 세포의 에너지 화폐): 합성실의 과립을 우클릭으로 분해해서 얻음. 단계마다 1.8배 (1·2·3·6·10…, 15단계 약 3,600)
+// (전투력용 가치보다 완만하게 해서 높은 단계 과립 하나로 상점이 무의미해지지 않게. 저장 데이터 호환을 위해 변수 이름은 gold 그대로)
+const GOLD_ICON = '⚡', CUR = 'ATP', SELL_RATE = 1, SELL_STEP = 1.8;
+const sellPrice = tier => Math.max(1, Math.round(SELL_STEP ** (tier - 1) * SELL_RATE * (skinOf().ability === 'gold' ? 1.3 : 1)));
 const BATTLE_DROP = { grunt: 0.025, bomber: 0.03, runner: 0.025, ambusher: 0.04, shooter: 0.04, sniper: 0.05, trickster: 0.06, tank: 0.12 }; // 전투 중 회복약 드롭 확률 (보스는 큰 회복약 확정)
-const mergeHealChance = tier => tier >= 7 ? 1 : tier === 6 ? 0.5 : tier === 5 ? 0.3 : 0; // 5단계+ 합성 보상
-const mergeHealType = tier => tier >= 7 ? 'large' : 'small';
+// 합성 보상 리포좀: 7단계+ 합성 시 확률 (높은 단계 과립이 자주 나오므로 예전처럼 확정은 아님)
+const mergeHealChance = tier => tier >= 12 ? 0.6 : tier >= 10 ? 0.35 : tier >= 7 ? 0.2 : 0;
+const mergeHealType = tier => tier >= 10 ? 'large' : 'small';
 const HEAL_R = 17;
 
-// 과립 가치 합(전투력) → 공격력. 예전 '1 + √전투력 ÷ 3' 은 합성 한 번에 너무 크게 올라서 완만하게
-const ATK_K = 0.3, ATK_EXP = 0.45;
-const atkFromPower = power => 1 + ATK_K * Math.pow(power, ATK_EXP);
-const powerForAtk = atk => Math.pow(Math.max(0, atk - 1) / ATK_K, 1 / ATK_EXP);
+// 과립 가치 합(전투력) → 공격력. 단계가 하나 오를 때(가치 2.5배) 공격력은 약 1.22배
+const ATK_EXP = 0.22, ATK_K = 1 / Math.pow(2, ATK_EXP); // 1단계 과립 2개(전투력 2)일 때 공격력 1
+const atkFromPower = power => Math.max(1, ATK_K * Math.pow(power, ATK_EXP));
+const powerForAtk = atk => Math.pow(Math.max(1, atk) / ATK_K, 1 / ATK_EXP);
 function calcStats(orbs) {
   let power = 0, maxT = 0;
   for (const o of orbs) { if (o.heal) continue; power += orbValue(o.tier); maxT = Math.max(maxT, o.tier); }
   const wt = Math.max(1, maxT);
   const skinHp = G ? (skinOf().hp || 0) : 0; // 장착 스킨의 최대 체력 가감
-  return { power, wt, atk: atkFromPower(power), hp: Math.max(1, 4 + Math.ceil(wt / 2) + skinHp + upg('hp')) };
+  return { power, wt, atk: atkFromPower(power), hp: Math.max(1, 4 + Math.ceil(wt * 0.3) + skinHp + upg('hp')) };
 }
 
-function rollTier() {
-  const r = Math.random();
-  let t = r < 0.55 ? 1 : r < 0.88 ? 2 : 3;
+// 떨어뜨릴 과립 단계: 스테이지가 오를수록 높은 단계로 나옴 (4스테이지마다 +1, 최대 10단계부터)
+// → 1주기 끝(25스테이지) 무렵 15단계에 닿도록
+const dropBaseTier = stage => Math.min(10, 1 + Math.floor((stage - 1) / 4));
+function rollTier(stage = G ? G.stage : 1) {
+  const r = Math.random(), base = dropBaseTier(stage);
+  let t = base + (r < 0.55 ? 0 : r < 0.88 ? 1 : 2);
   if (Math.random() < 0.04 * upg('marrow')) t++; // 골수 활성
-  return t;
+  return Math.min(MAX_TIER - 1, t);
 }
 
 // ===================================================================
@@ -514,8 +531,8 @@ for (const r of REGION_KEYS) {
   ASSET_PATHS['pillar_' + r] = `assets/map/${r}/pillar.png`;
   ASSET_PATHS['bg_far_' + r] = ''; ASSET_PATHS['bg_mid_' + r] = '';
 }
-// 합성실 과립 1~9단계: assets/orbs/orb_N.png (정사각형, 둥근 그림. 굴러갈 때 함께 회전)
-// 무기 1~9단계: assets/weapons/weapon_N.png (오른쪽을 향한 옆모습, 가로:세로 = 2:1 권장)
+// 합성실 과립 1~15단계: assets/orbs/orb_N.png (정사각형, 둥근 그림. 굴러갈 때 함께 회전). 10단계 이상은 파일이 없으면 9단계 그림의 색을 바꿔 씀
+// 무기 1~15단계: assets/weapons/weapon_N.png (오른쪽을 향한 옆모습, 가로:세로 = 2:1 권장). 10단계 이상은 위와 같음
 for (let i = 1; i <= MAX_TIER; i++) {
   ASSET_PATHS['orb_' + i] = `assets/orbs/orb_${i}.png`;
   ASSET_PATHS['weapon_' + i] = `assets/weapons/weapon_${i}.png`;
@@ -680,19 +697,32 @@ const animNow = () => perfNow / 1000; // 애니메이션 시계 (일시정지·�
 
 // 무기 그림을 (x, y)에 ang 방향으로 그림. 왼쪽을 향하면 뒤집혀 보이지 않게 위아래 반전
 function drawWeaponAt(tier, x, y, len, ang) {
-  const im = IMG['weapon_' + tier];
+  const [im, filter] = artFor('weapon_' + tier);
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
   if (Math.cos(ang) < 0) ctx.scale(1, -1);
+  if (filter) ctx.filter = filter;
   if (im) { const h = len * im.height / im.width; ctx.drawImage(im, -len * 0.3, -h / 2, len, h); }
   else { const s = len / 280; ctx.scale(s, s); ctx.translate(80, 0); drawWeapon(tier, perfNow / 1000); }
   ctx.restore();
 }
 
+// 과립·무기 그림은 1~ART_TIERS 단계까지만 있음. 그보다 높은 단계에 그림 파일이 없으면
+// 마지막 단계 그림의 색조를 단계마다 돌려서 사용 (assets/orbs/orb_12.png 처럼 파일을 넣으면 그 그림이 우선)
+const ART_TIERS = 9;
+const tierTint = t => `hue-rotate(${(t - ART_TIERS) * 55}deg) saturate(1.5) brightness(1.12)`;
+function artFor(key) {
+  if (IMG[key]) return [IMG[key], null];
+  const m = /^(orb|weapon)_(\d+)$/.exec(key);
+  if (m && +m[2] > ART_TIERS && IMG[m[1] + '_' + ART_TIERS]) return [IMG[m[1] + '_' + ART_TIERS], tierTint(+m[2])];
+  return [null, null];
+}
+
 // 이미지가 있으면 (x, y) 중심에 그리고 true. 없으면 false → 호출한 쪽이 기본 도형을 그림
 function sprite(key, x, y, w, h, ang = 0) {
-  const im = IMG[key];
+  const [im, filter] = artFor(key);
   if (!im) return false;
   ctx.save(); ctx.translate(x, y); if (ang) ctx.rotate(ang);
+  if (filter) ctx.filter = filter;
   ctx.drawImage(im, -w / 2, -h / 2, w, h);
   ctx.restore();
   return true;
@@ -776,7 +806,7 @@ const makeHealOrb = (type, x, y) => Object.assign(makeOrb(1, x, y), { tier: 0, h
 const baseR = o => o.heal ? HEAL_R : ORBS[o.tier].r;
 // memory = 기억 세포, upg = 면역 기억 강화 레벨, known = 기억한 계열, drift = 기억을 피해 변종이 된 계열, mutations = 쌓인 변이
 const newMeta = () => ({ memory: 0, upg: {}, known: {}, drift: {}, mutations: [] });
-const newProgress = () => ({ stage: 1, drops: 20, cur: rollTier(), next: rollTier(), orbs: [],
+const newProgress = () => ({ stage: 1, drops: 20, cur: rollTier(1), next: rollTier(1), orbs: [],
   hp: calcStats([]).hp, regenAt: Date.now(), items: { small: 2, large: 0 }, gold: 0, skins: ['basic'], skin: 'basic', ...newMeta() });
 
 function save() {
@@ -1086,6 +1116,15 @@ function updateMerge(dt) {
 function drawOrb(x, y, r, tier, flash = 0, ang = 0) {
   if (sprite('orb_' + tier, x, y, r * 2, r * 2, ang)) {
     if (flash) { ctx.globalAlpha = 0.5; ctx.fillStyle = '#ff3b55'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
+    if (tier > ART_TIERS) { // 10단계 이상: 빛나는 테두리 + 단계 숫자 (그림이 같은 계열이라 구분용)
+      const pulse = 0.6 + 0.4 * Math.sin(perfNow / 260 + tier);
+      ctx.strokeStyle = ORBS[tier].color; ctx.lineWidth = Math.max(2, r * 0.08); ctx.globalAlpha = pulse;
+      ctx.shadowColor = ORBS[tier].color; ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.arc(x, y, r + 2, 0, Math.PI * 2); ctx.stroke();
+      ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+      ctx.font = `bold ${Math.max(12, r * 0.42)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3; ctx.strokeStyle = '#0b0e17cc'; ctx.strokeText(tier, x, y + 1); ctx.fillStyle = '#fff'; ctx.fillText(tier, x, y + 1);
+    }
     return;
   }
   const o = ORBS[tier];
@@ -2229,7 +2268,8 @@ function addSkill(v) {
 function useSkill() {
   if (!B || mode !== 'battle' || B.paused || B.skill < 1) return;
   B.skill = 0; B.skillReady = false; markAttack(B.player);
-  const p = B.player, w = B.weapon, base = w.dmg * B.atk, a = p.ang, sk = SKILLS[w.skill], col = sk.color;
+  // 스킬 기본 피해: 무기 화력을 1발 기준으로 환산 (발 수가 많은 무기도 스킬이 약해지지 않게)
+  const p = B.player, w = B.weapon, base = weaponDps(w) * 0.34 / Math.sqrt(w.shots) * B.atk, a = p.ang, sk = SKILLS[w.skill], col = sk.color;
   // 스킬 탄도 총구 끝에서 (사방으로 퍼지는 '그물 폭발'만 몸 중심에서). td = 총구 → 커서까지 거리 (폭발탄이 커서 위치에서 터지도록)
   const m = B.muzzle || { x: p.x, y: p.y }, core = playerHit();
   const aim = screenToWorldZ(mouse.x, mouse.y, BULLET_Z), td = Math.max(60, Math.min(520, Math.hypot(aim.x - m.x, aim.y - m.y)));
