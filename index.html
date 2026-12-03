@@ -22,27 +22,60 @@
   #nav button:hover { color: #e8ecf5; border-color: #3d4b70; }
   #nav button.active { color: #e8ecf5; border-color: #8ab4ff; background: #1b2540; }
   #nav button.fight { background: #ff5e7a; border-color: #ff5e7a; color: #fff; box-shadow: 0 0 18px #ff5e7a55; }
-  #resetBtn { position: fixed; top: 14px; right: 16px; font: inherit; font-size: 12px; background: none; border: 0;
-    color: #5d6883; cursor: pointer; }
-  #resetBtn:hover { color: #ff5e7a; }
+  /* 메인 화면 오른쪽 위 구석: ⚙ 설정 (누르면 튜토리얼 다시 보기 · 처음부터 다시) */
+  #settings { position: fixed; top: 12px; right: 12px; z-index: 20; } /* 열린 메뉴가 재화 칸 위에 오도록 */
+  #gearBtn { width: 36px; height: 36px; padding: 0; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 19px; line-height: 1; background: #151c2ecc; border: 1px solid #2a3450; color: #8390ab; }
+  #gearBtn:hover, #gearBtn.open { color: #e8ecf5; border-color: #3d4b70; }
+  #gearMenu { position: absolute; top: 42px; right: 0; display: flex; flex-direction: column; min-width: 170px; padding: 6px;
+    border-radius: 10px; background: #121827f7; border: 1px solid #2a3450; box-shadow: 0 10px 30px #0008; }
+  #gearMenu button { font: inherit; font-size: 14px; text-align: left; padding: 9px 12px; border: 0; border-radius: 7px; cursor: pointer;
+    background: none; color: #aab4cc; }
+  #gearMenu button:hover { background: #1b2540; color: #e8ecf5; }
+  #gearMenu #resetBtn:hover { color: #ff5e7a; }
 
   /* 회복 아이템 토글 & 메뉴 (메인 화면) */
   #healToggle { position: fixed; top: 62px; left: 16px; font: inherit; font-size: 14px; font-weight: 700; padding: 8px 14px;
     border-radius: 10px; border: 1px solid #5a2a48; background: #1e1424; color: #ff8fb0; cursor: pointer; }
   #healToggle:hover, #healToggle.open { background: #2a1830; border-color: #ff8fb0; }
-  #healMenu { position: fixed; top: 104px; left: 16px; width: 310px; background: #121827f7; border: 1px solid #2a3450;
+  /* 보유 재화: 오른쪽 위(⚙ 왼쪽)에 같은 폭의 칸을 세로로. [아이콘] ······ [숫자(오른쪽 정렬)], 누르면 해당 상점 탭 */
+  #wallet { position: fixed; top: 12px; right: 58px; display: flex; flex-direction: column; gap: 6px; }
+  .wl-item { width: 136px; height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 4px; box-sizing: border-box;
+    font: inherit; cursor: pointer; border-radius: 17px; border: 1px solid #5a4a1a; background: #0d1220d9; color: #ffe066; }
+  .wl-item.mem { border-color: #3e2a66; color: #c9a8ff; }
+  .wl-item:hover { filter: brightness(1.25); }
+  .wl-ic { width: 26px; height: 26px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 15px; background: #2e2a10; }
+  .wl-item.mem .wl-ic { background: #241638; }
+  .wl-item b { flex: 1; text-align: right; font-size: 16px; font-variant-numeric: tabular-nums; }
+  /* ? 설명 아이콘과 팝업 */
+  .help { width: 18px; height: 18px; padding: 0; margin-left: 4px; border-radius: 50%; border: 1px solid #5d6883; background: #151c2e;
+    color: #aab4cc; font: 700 11px/16px system-ui, sans-serif; cursor: pointer; vertical-align: middle; flex: none; }
+  .help:hover { color: #fff; border-color: #8ab4ff; }
+  #helpPop { position: fixed; z-index: 60; max-width: 280px; padding: 10px 12px; border-radius: 10px; background: #0d1220f7;
+    border: 1px solid #3d4b70; box-shadow: 0 8px 24px #000a; font-size: 13px; line-height: 1.55; color: #aab4cc; }
+  #helpPop b { color: #e8ecf5; }
+  /* 회복약 사용 개수 */
+  .hm-qty { display: flex; align-items: center; gap: 4px; }
+  .hm-qty button { width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 18px; line-height: 1; background: #2a3450; }
+  .hm-qty span { min-width: 18px; text-align: center; font-weight: 700; color: #e8ecf5; }
+  #healMenu { position: fixed; top: 104px; left: 16px; width: 380px; max-height: calc(100vh - 200px); overflow-y: auto;
+    background: #121827f7; border: 1px solid #2a3450;
     border-radius: 12px; padding: 6px 12px; box-shadow: 0 10px 30px #0008; }
   .hm-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #1e2638; }
   .hm-row:last-child { border: 0; }
   .hm-icon { font-size: 24px; }
-  .hm-info { flex: 1; font-size: 12px; color: #8390ab; line-height: 1.4; }
+  .hm-info { flex: 1; font-size: 13px; color: #8390ab; line-height: 1.4; }
   .hm-info b { font-size: 14px; color: #e8ecf5; }
+  .hm-count { min-width: 44px; text-align: right; font-size: 20px; font-weight: 800; color: #ff8fb0; }
+  .hm-count small { font-size: 12px; font-weight: 700; margin-left: 2px; color: #aab4cc; }
+  .hm-count.none { color: #5d6883; }
   .hm-row button { font: inherit; font-size: 13px; font-weight: 700; padding: 7px 14px; border: 0; border-radius: 8px;
     background: #ff5e7a; color: #fff; cursor: pointer; }
   .hm-row button:disabled { background: #2a3040; color: #5d6883; cursor: default; }
   .hm-row button.buy { background: #c9a227; color: #1a1406; }
   .hm-row button.buy:disabled { background: #2a3040; color: #5d6883; }
-  #healMenu { max-height: calc(100vh - 200px); overflow-y: auto; }
   .hm-title { padding: 12px 0 4px; font-size: 13px; font-weight: 700; color: #e8ecf5; border-bottom: 1px solid #1e2638; }
   .hm-swatch { width: 22px; height: 22px; border-radius: 50%; flex: none; box-shadow: 0 0 8px #0008 inset; }
   .hm-skin.on { background: #1b2540; margin: 0 -12px; padding-left: 12px; padding-right: 12px; }
@@ -76,6 +109,25 @@
   #overlay .btn { width: auto; padding: 12px 40px; background: #3d6bff; box-shadow: 0 0 20px #3d6bff88; }
   #overlay .ov-btns { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
   #overlay .btn2 { background: #2a3450; box-shadow: none; }
+
+  /* 튜토리얼: 조명(구멍) 밖은 어둡게, 설명 카드는 조명 옆에 */
+  #tut { position: fixed; inset: 0; z-index: 50; }
+  #tutHole { position: absolute; border-radius: 14px; pointer-events: none;
+    box-shadow: 0 0 0 200vmax rgba(3, 5, 10, .85), 0 0 0 2px #8ab4ff, 0 0 26px 4px #8ab4ff66;
+    transition: left .35s ease, top .35s ease, width .35s ease, height .35s ease; }
+  #tutCard { position: absolute; width: min(330px, calc(100vw - 32px)); box-sizing: border-box; padding: 16px 18px 14px;
+    background: #121827; border: 1px solid #3d4b70; border-radius: 14px; box-shadow: 0 12px 34px #000a;
+    transition: left .35s ease, top .35s ease; }
+  #tutCard .tc-step { font-size: 11px; color: #8ab4ff; font-weight: 700; letter-spacing: 1px; }
+  #tutCard h3 { margin: 4px 0 6px; font-size: 18px; color: #e8ecf5; }
+  #tutCard p { margin: 0; font-size: 14px; line-height: 1.6; color: #aab4cc; }
+  #tutCard p b { color: #ffe066; }
+  .tc-btns { display: flex; gap: 8px; margin-top: 14px; align-items: center; }
+  .tc-btns button { font: inherit; font-size: 13px; font-weight: 700; padding: 8px 14px; border-radius: 9px; cursor: pointer;
+    border: 1px solid #2a3450; background: #151c2e; color: #8390ab; }
+  .tc-btns button:hover { color: #e8ecf5; }
+  .tc-btns #tutNext { margin-left: auto; border-color: #3d6bff; background: #3d6bff; color: #fff; }
+  .tc-btns #tutSkip { border: 0; background: none; padding-left: 0; }
 </style>
 </head>
 <body>
@@ -87,11 +139,23 @@
   <button data-go="shop">🧬 상점</button>
   <button data-go="battle" class="fight">⚔ 전투 도전</button>
 </div>
-<button id="resetBtn" class="hidden">처음부터 다시</button>
-<button id="healToggle" class="hidden">💊 리포좀 <span id="healCount">0</span></button>
+<div id="settings" class="hidden">
+  <button id="gearBtn" title="설정">⚙</button>
+  <div id="gearMenu" class="hidden">
+    <button id="guideBtn">튜토리얼 다시 보기</button>
+    <button id="resetBtn">처음부터 다시</button>
+  </div>
+</div>
+<button id="healToggle" class="hidden">체력 회복</button>
 <div id="healMenu" class="hidden"></div>
+<!-- 메인 화면 오른쪽 위(⚙ 왼쪽): 보유 재화. 누르면 그 재화를 쓰는 상점 탭으로 -->
+<div id="wallet" class="hidden">
+  <button class="wl-item" data-shop="supply" title="ATP · 아이템 구매 (상점 > 보급품)"><span class="wl-ic">⚡</span><b id="wlAtp">0</b></button>
+  <button class="wl-item mem" data-shop="memory" title="기억 세포 · 영구 강화 (상점 > 면역 기억)"><span class="wl-ic">🧬</span><b id="wlMem">0</b></button>
+</div>
+<div id="helpPop" class="hidden"></div>
 <div id="shop" class="hidden">
-  <div class="sh-head"><span class="atp" id="shAtp"></span><span class="mem" id="shMem"></span><small>Esc 닫기</small></div>
+  <div class="sh-head"><span class="atp"><span id="shAtp"></span><button class="help" data-help="atp" title="설명">?</button></span><span class="mem"><span id="shMem"></span><button class="help" data-help="memory" title="설명">?</button></span><small>Esc 닫기</small></div>
   <div class="sh-tabs"><button data-tab="supply">⚡ 보급품</button><button data-tab="memory">🧬 면역 기억</button></div>
   <div class="sh-body" id="shBody"></div>
 </div>
@@ -102,6 +166,20 @@
   <div class="ov-btns">
     <button class="btn" id="ovBtn">시작하기</button>
     <button class="btn btn2 hidden" id="ovBtn2"></button>
+  </div>
+</div>
+
+<div id="tut" class="hidden">
+  <div id="tutHole"></div>
+  <div id="tutCard">
+    <div class="tc-step" id="tutStep"></div>
+    <h3 id="tutTitle"></h3>
+    <p id="tutText"></p>
+    <div class="tc-btns">
+      <button id="tutSkip">건너뛰기</button>
+      <button id="tutPrev">이전</button>
+      <button id="tutNext">다음</button>
+    </div>
   </div>
 </div>
 
@@ -278,13 +356,13 @@ const playerSpeed = (wt, skin) => Math.min(PLAYER_SPEED_MAX, (PLAYER_SPEED_BASE 
 // 보스 공격 패턴. 보스마다 쓰는 패턴은 BOSSES.patterns, 같은 패턴은 연속으로 나오지 않음. 체력 50% 이하면 '분노'로 더 빠르고 촘촘해짐
 // warn = 시전 예고 시간, count = 발사 횟수, every = 발사 간격(초)
 const BOSS_PATTERNS = {
-  radial: { name: '방사탄',    icon: '✺', minStage: 1,  warn: 0.5, count: 3,  every: 0.45 },
-  fan:    { name: '조준 부채탄', icon: '➶', minStage: 1,  warn: 0.4, count: 4,  every: 0.35 },
-  charge: { name: '돌진',      icon: '➤', minStage: 1,  warn: 0.85, count: 1, every: 0.6 },
-  summon: { name: '부하 소환',  icon: '☗', minStage: 1,  warn: 0.7, count: 1,  every: 0.8 },
-  spiral: { name: '나선탄',    icon: '֍', minStage: 10, warn: 0.4, count: 34, every: 0.07 },
-  rain:   { name: '포격',      icon: '◎', minStage: 10, warn: 0.3, count: 1,  every: 1.3 },
-  ring:   { name: '틈새 고리',  icon: '◌', minStage: 15, warn: 0.5, count: 3,  every: 0.75 },
+  radial: { name: '방사탄',    icon: '✺', warn: 0.5, count: 3,  every: 0.45 },
+  fan:    { name: '조준 부채탄', icon: '➶', warn: 0.4, count: 4,  every: 0.35 },
+  charge: { name: '돌진',      icon: '➤', warn: 0.85, count: 1, every: 0.6 },
+  summon: { name: '부하 소환',  icon: '☗', warn: 0.7, count: 1,  every: 0.8 },
+  spiral: { name: '나선탄',    icon: '֍', warn: 0.4, count: 34, every: 0.07 },
+  rain:   { name: '포격',      icon: '◎', warn: 0.3, count: 1,  every: 1.3 },
+  ring:   { name: '틈새 고리',  icon: '◌', warn: 0.5, count: 3,  every: 0.75 },
 };
 
 // 주인공 스킨 (상점에서 ATP로 구매 → 장착). 비어 있는 값은 기본(1배, 0)
@@ -343,84 +421,202 @@ function rollTier() {
 
 // ===================================================================
 //  ASSETS — 이미지 바꿔끼기
-//  경로를 넣으면 그 이미지로 그려지고, 비워두면('') 지금처럼 기본 도형으로 그려집니다.
-//  경로는 index.html 기준 상대경로. 예) player: 'assets/player.png'
+//  아래 경로의 PNG 파일을 같은 이름으로 덮어쓰고 새로고침하면 바로 바뀝니다.
+//  경로를 비우거나('') 파일이 없으면 기본 도형으로 그립니다. 경로는 index.html 기준 상대경로
 //  (투명 배경 PNG 권장. 크기는 자동으로 맞춰 그립니다)
 // ===================================================================
+const REGION_KEYS = ['skin', 'lung', 'vessel', 'gut', 'marrow'];
 const ASSET_PATHS = {
-  // 전투 — 캐릭터/적 (정면 기준 1장)
+  // 메인 화면 배경 (화면을 꽉 채우도록 늘려 그림)
+  hub_bg: 'assets/ui/hub_bg.png',
+  // 전투 — 애니메이션이 없는 한 장짜리 그림 (애니메이션 시트가 없을 때만 쓰임)
   player: '', player_gun: '',
-  player_gale: '', player_bulwark: '', player_hawk: '', player_leech: '', player_midas: '', // 스킨별 그림 (비우면 player 또는 스킨 색 도형)           // player_gun: 오른쪽을 향한 총 (조준 방향으로 회전됨)
-  enemy_grunt: '', enemy_runner: '', enemy_shooter: '', enemy_tank: '', enemy_boss: '',
-  enemy_ambusher: '', enemy_sniper: '', enemy_trickster: '', enemy_bomber: '', // 분신(decoy)은 위장 바이러스 그림을 그대로 씀
-  enemy_vessel: '', enemy_colony: '',   // 종양의 영양 혈관, 곰팡이의 포자낭
-  // 보스별 그림 (비우면 enemy_boss → 기본 도형)
-  enemy_boss_staph: '', enemy_boss_pseudo: '', enemy_boss_virus: '', enemy_boss_super: '',
-  enemy_boss_tumor: '', enemy_boss_fungus: '', enemy_boss_parasite: '',
+  player_gale: '', player_bulwark: '', player_hawk: '', player_leech: '', player_midas: '',
+  enemy_boss: '',
   bullet: '', enemy_bullet: '',         // bullet: 오른쪽을 향한 탄 (진행 방향으로 회전됨)
   item_small: '', item_large: '',       // 리포좀 (전투 드롭 / 합성실 / HUD 공용)
   item_atp: '',                         // 전투 중 떨어지는 ATP
-  // 전투 — 필드
-  floor: '',                            // 바닥 타일 (반복해서 깔림). 지역별로 따로 쓰려면 아래 floor_지역
-  floor_skin: '', floor_lung: '', floor_vessel: '', floor_gut: '', floor_marrow: '',
-  obstacle_box: '', obstacle_pillar: '', // 장애물 (윗면+앞면이 보이는 쿼터뷰 그림 한 장)
-  bg_far: '', bg_mid: '',               // 원경: far = 가장 먼 하늘/행성, mid = 중간 거리 (투명 PNG)
-  // 합성실 과립 1~9단계
-  orb_1: '', orb_2: '', orb_3: '', orb_4: '', orb_5: '', orb_6: '', orb_7: '', orb_8: '', orb_9: '',
-  // 메인 화면 무기 1~9단계 (오른쪽을 향한 옆모습)
-  weapon_1: '', weapon_2: '', weapon_3: '', weapon_4: '', weapon_5: '', weapon_6: '', weapon_7: '', weapon_8: '', weapon_9: '',
+  // 전투 — 공통 필드 (지역별 그림이 없을 때 쓰임)
+  floor: '', obstacle_box: '', obstacle_pillar: '',
+  bg_far: '', bg_mid: '',               // 원경: far = 가장 먼 층, mid = 중간 층 (투명 PNG). 지역별은 bg_far_<지역>
 };
+// 지역별 맵: assets/map/<지역>/floor.png(반복 타일), box.png(네모 장애물), pillar.png(둥근 장애물)
+for (const r of REGION_KEYS) {
+  ASSET_PATHS['floor_' + r] = `assets/map/${r}/floor.png`;
+  ASSET_PATHS['box_' + r] = `assets/map/${r}/box.png`;
+  ASSET_PATHS['pillar_' + r] = `assets/map/${r}/pillar.png`;
+  ASSET_PATHS['bg_far_' + r] = ''; ASSET_PATHS['bg_mid_' + r] = '';
+}
+// 합성실 과립 1~9단계: assets/orbs/orb_N.png (정사각형, 둥근 그림. 굴러갈 때 함께 회전)
+// 무기 1~9단계: assets/weapons/weapon_N.png (오른쪽을 향한 옆모습, 가로:세로 = 2:1 권장)
+for (let i = 1; i <= MAX_TIER; i++) {
+  ASSET_PATHS['orb_' + i] = `assets/orbs/orb_${i}.png`;
+  ASSET_PATHS['weapon_' + i] = `assets/weapons/weapon_${i}.png`;
+}
 const IMG = {};
+const ASSET_VER = '?v=' + Date.now(); // 파일을 덮어쓴 뒤 새로고침하면 캐시 대신 새 그림을 읽도록
 for (const [key, path] of Object.entries(ASSET_PATHS)) {
   if (!path) continue;
   const im = new Image();
   im.onload = () => { IMG[key] = im; };
   im.onerror = () => console.warn(`이미지를 불러오지 못했습니다: ${key} → ${path} (기본 도형으로 표시)`);
-  im.src = path;
+  im.src = path + ASSET_VER;
 }
+
 // ===================================================================
-//  주인공 스프라이트 시트 — assets/player_sheet.png 를 덮어쓰면 바로 적용됩니다
-//  한 장의 PNG를 cols × rows 칸으로 나눈 그림. 칸 순서는 왼쪽 위 → 오른쪽 → 다음 줄
-//  파일이 없거나 못 읽으면 기본 도형으로 그립니다. (덮어쓴 뒤 브라우저 새로고침)
+//  애니메이션 시트 — 캐릭터와 적의 동작별 그림
+//  한 장의 PNG를 칸으로 나눈 그림. 칸 순서는 왼쪽 위 → 오른쪽 → 다음 줄. 모든 그림은 '오른쪽을 보는' 방향으로
+//  주인공: assets/player/idle.png · move.png · attack.png · hit.png · death.png
+//  적:     assets/enemies/<적 이름>/move.png · attack.png · hit.png · death.png
+//          적 이름 = grunt, bomber, runner, ambusher, shooter, sniper, tank, trickster, vessel, colony,
+//                    boss_staph, boss_pseudo, boss_virus, boss_super, boss_tumor, boss_fungus, boss_parasite
+//  동작 그림이 없으면: idle → move, attack/hit → move, death → 없음(터지는 효과만) 순서로 대신 씀
 // ===================================================================
-const PLAYER_SHEET = {
-  path: 'assets/player_sheet.png',
-  cols: 4, rows: 2, frames: 8,   // 가로 4칸 × 세로 2줄 = 8프레임
-  mode: 'anim',                  // 'anim' = 8프레임을 차례로 재생 (걷기·숨쉬기 등)
-                                 // 'direction' = 조준 방향(8방향)에 맞는 칸 하나를 보여줌 (회전 시트용)
-  fps: 10, idleFps: 6,           // anim: 움직일 때 / 가만히 있을 때 초당 프레임
-  flip: true,                    // anim: 왼쪽을 조준하면 좌우 반전 (그림이 오른쪽을 보고 있다고 가정)
-  // direction: 방향별로 쓸 칸 번호(0~7). 방향 순서 = 아래(정면), 오른쪽 아래, 오른쪽, 오른쪽 위, 위(뒷모습), 왼쪽 위, 왼쪽, 왼쪽 아래
-  dirFrames: [0, 1, 2, 3, 4, 5, 6, 7],
-  height: 58,                    // 화면에 그릴 높이(px). 가로는 칸 비율에 맞춰 자동
-  footY: 0.94,                   // 칸 안에서 발(바닥에 닿는 곳)의 세로 위치. 0 = 칸 맨 위, 1 = 맨 아래
-  pixelArt: true,                // 도트 그림이면 true (확대해도 흐려지지 않게)
+const SHEET_LAYOUT = { cols: 4, rows: 2, frames: 8 };   // 모든 시트의 기본 칸 배치 (가로 4 × 세로 2 = 8프레임)
+// 특정 시트만 칸 배치가 다르면 여기에 적기. 예) 'player/attack': { cols: 6, rows: 1, frames: 6 }
+// 칸마다 캐릭터 위치가 어긋난 시트 보정 (원본 그림 픽셀 단위, 칸 순서대로):
+//   dx = 오른쪽으로 옮길 양 (몸 중심을 다른 동작과 같은 가로 위치 63에 맞춤), dy = 아래로 옮길 양 (발끝을 다른 칸과 같은 높이에 맞춤)
+//   cutTop = 칸 맨 위에서 잘라 낼 줄 수 (윗칸에서 넘어온 조각 제거)
+//   scale = 이 시트 전체 크기 배율. 그림마다 캐릭터 키가 달라서 (대기·공격 110px, 걷기 105px, 이동 공격 118px) 키 110 기준으로 맞춤
+const SHEET_LAYOUT_OVERRIDE = {
+  // 위 줄 캐릭터가 아래 줄보다 7px 낮게 그려져 있음 (위 줄 발끝은 129, 아래 줄은 122) → 둘 다 124에 맞춤
+  'player/move_attack': { scale: 110 / 118, dy: [-5, -5, -5, -5, 2, 2, 2, 2], cutTop: [0, 0, 0, 0, 3, 3, 3, 3] },
+  'player/move': { scale: 110 / 105 },
+  // 대기(attack.png 7번)·제자리 공격(idle.png 4번)은 몸 중심이 62.2·67.3이라 이동 공격(약 63)에 맞춤 → 상태가 바뀌어도 옆으로 튀지 않음
+  'player/idle':   { dx: [0, 0, 0, 0, 0, 0, 0, 1] },
+  'player/attack': { dx: [0, 0, 0, 0, -4, 0, 0, 0] },
 };
-{
+// frames = 이 순서의 칸만 사용(없으면 모든 칸)
+// hop = 제자리 통통 뛰기 (speed = 빠르기, height = 뛰는 높이, stretch = 공중에서 세로로 늘어남, squash = 착지 때 납작해짐. 모두 그림 높이 기준 비율)
+const ANIM = {   // 동작별 초당 프레임, 반복 여부
+  // 대기: 서서 두 손을 가슴 앞에 모은 7번 칸에 고정 (칸마다 몸의 가로 위치가 크게 달라 반복하면 좌우로 흔들려 보임)
+  idle:   { fps: 1,  loop: true, frames: [7], breathe: { speed: 2.6, amount: 0.03 } }, // 숨쉬기: 약 2.4초에 한 번, 키의 3%만큼 오르내림
+  move:   { fps: 11, loop: true },   // 8칸 걷기
+  move_attack: { fps: 11, loop: true }, // 걸으면서 쏘기 (걷기와 같은 박자라 이동 ↔ 이동 공격을 오가도 발이 끊기지 않음)
+  attack: { fps: 16, loop: true },   // 공격 중에는 반복 재생 (적). 주인공은 PLAYER_ANIM.actions 에서 따로 정함
+  hit:    { fps: 24, loop: false },  // 맞은 순간 한 번
+  death:  { fps: 12, loop: false },  // 쓰러질 때 한 번 (마지막 칸에서 멈춤)
+};
+const PLAYER_ANIM = {
+  height: 99,         // 전투 화면에 그릴 높이(px). 가로는 칸 비율에 맞춰 자동 (기존 58 × 1.7)
+  // 피격 판정 (그림 크기와 별개): 세로로 긴 캡슐(위아래가 둥근 막대) 모양
+  //   hitTop ~ hitBottom = 캡슐이 덮는 세로 범위 (칸 안의 위치, 0 = 칸 맨 위, 1 = 맨 아래). 인간형 그림이면 머리 ~ 다리 쪽으로
+  //   폭(반지름) = 기본 반지름(13) × hitScale
+  //   쿼터뷰라 화면에서 그 높이에 보이는 바닥 지점으로 옮겨 판정. hitZ = 적 탄·적 몸이 그려지는 높이(px)
+  hitScale: 1.5, hitZ: 14,
+  hitTop: 0.35, hitBottom: 0.86,  // 얼굴(모자 아래) ~ 무릎
+  showHitbox: false,  // true 면 전투 화면에 피격 판정을 표시 (조정용)
+  hubHeight: 230,     // 메인 화면에 그릴 높이(px, 창 크기에 따라 줄어듦)
+  footY: 0.97,        // 칸 안에서 발(바닥에 닿는 곳)의 세로 위치. 0 = 칸 맨 위, 1 = 맨 아래
+  flip: true,         // 왼쪽을 조준하면 좌우 반전
+  pixelArt: true,     // 도트 그림이면 true (확대해도 흐려지지 않게)
+  mode: 'anim',       // 'direction' 으로 바꾸면 idle·move 시트를 '8방향 회전 그림'으로 보고 조준 방향의 칸을 보여줌
+  dirFrames: [0, 1, 2, 3, 4, 5, 6, 7], // direction: 아래(정면), 오른쪽 아래, 오른쪽, 오른쪽 위, 위, 왼쪽 위, 왼쪽, 왼쪽 아래 순서로 쓸 칸
+  // 무기를 쥐는 손 위치 (캐릭터 그림 높이 기준 비율. x = 몸 중심에서 오른쪽, y = 발에서 위로)
+  handX: 0.10, handY: 0.24,  // 기본(이동): 옆으로 내린 오른손
+  weaponLen: 0.55,    // 메인 화면 무기 길이 (캐릭터 높이 기준)
+  weaponLenBattle: 0.5,
+  // 주인공만 다르게 쓸 동작 설정 (ANIM 위에 덮어씀). hand = 이 동작에서 무기를 쥐는 손 위치 (없으면 handX·handY)
+  // attack: 한 팔을 뻗는 시트라 칸을 넘기면 무기와 팔이 따로 놀므로, 팔을 가장 멀리 뻗은 4번 칸(조준 자세)에 고정하고 쏠 때마다 반동만 줌
+  //         recoil: push = 뒤로 밀리는 거리, squash = 앞뒤로 눌리는 정도 (그림 높이 기준 비율), time = 원래대로 돌아오는 시간(초)
+  // move_attack: 이동 중에 쏠 때 (걸으면서 두 손을 앞으로 모은 그림). 무기는 모은 손끝에
+  actions: {
+    idle: { hand: { x: 0.02, y: 0.29 } },  // 가슴 앞에 모은 손
+    attack: { fps: 1, loop: false, frames: [4], hand: { x: 0.17, y: 0.30 }, recoil: { push: 0.035, squash: 0.02, time: 0.09 } },
+    move_attack: { hand: { x: 0.23, y: 0.35 } },
+  },
+};
+// 동작 설정: owner 가 'player' 면 PLAYER_ANIM.actions 를 덮어쓴 값
+const PLAYER_SPECS = Object.fromEntries(Object.keys(ANIM).map(a => [a, { ...ANIM[a], ...(PLAYER_ANIM.actions[a] || {}) }]));
+const animSpec = (owner, action) => owner === 'player' ? PLAYER_SPECS[action] : ANIM[action];
+const ENEMY_ANIM = { pixelArt: true, size: 3.2 }; // size = 적 반지름 × 이 값 = 칸 한 개를 그릴 높이 (그림 둘레에 여백이 있으면 크게)
+const PLAYER_ACTIONS = ['idle', 'move', 'attack', 'move_attack', 'hit', 'death'];
+const ENEMY_ACTIONS = ['move', 'attack', 'hit', 'death'];
+const ENEMY_ANIM_KEYS = [...Object.keys(ENEMIES).filter(k => k !== 'boss' && k !== 'decoy'), ...Object.keys(BOSSES).map(b => 'boss_' + b)];
+const SHEETS = {};
+const missingSheets = [];
+function loadSheet(id, path) {
   const im = new Image();
-  im.onload = () => { PLAYER_SHEET.img = im; };
-  im.onerror = () => console.warn(`주인공 스프라이트 시트를 불러오지 못했습니다: ${PLAYER_SHEET.path} (기본 도형으로 표시)`);
-  im.src = PLAYER_SHEET.path + '?v=' + Date.now(); // 파일을 덮어쓴 뒤 새로고침하면 캐시 대신 새 그림을 읽도록
+  im.onload = () => {
+    const L = { ...SHEET_LAYOUT, ...(SHEET_LAYOUT_OVERRIDE[id] || {}) };
+    SHEETS[id] = { img: im, ...L, fw: im.width / L.cols, fh: im.height / L.rows };
+  };
+  im.onerror = () => { missingSheets.push(path); };
+  im.src = path + ASSET_VER;
 }
-// 시트에서 지금 보여줄 칸 번호. ang = 화면 기준 조준 각도
-function sheetFrame(ang, moving, t) {
-  const S = PLAYER_SHEET;
-  if (S.mode === 'direction') {
-    const dir = ((Math.round((Math.PI / 2 - ang) / (Math.PI / 4)) % 8) + 8) % 8;
-    return S.dirFrames[dir] ?? dir;
+// 동작 → 그림 파일. 그림 담당이 올린 idle.png·attack.png는 내용이 서로 바뀌어 있어서 바꿔 읽음
+// (idle.png = 걸으며 한 팔 뻗기 → 제자리 공격, attack.png = 서서 두 손 모으기 → 대기). 파일 이름을 바로잡으면 이 두 줄을 지우면 됨
+const PLAYER_SHEET_FILE = { idle: 'attack', attack: 'idle' };
+for (const a of PLAYER_ACTIONS) loadSheet('player/' + a, `assets/player/${PLAYER_SHEET_FILE[a] || a}.png`);
+for (const k of ENEMY_ANIM_KEYS) for (const a of ENEMY_ACTIONS) loadSheet(`${k}/${a}`, `assets/enemies/${k}/${a}.png`);
+setTimeout(() => { if (missingSheets.length) console.info(`애니메이션 시트 ${missingSheets.length}개가 없어 대신 그림/기본 도형을 씁니다:`, missingSheets); }, 3000);
+
+// 동작 시트 고르기 (없으면 대신 쓸 시트)
+const FALLBACK = { idle: ['idle', 'move'], move: ['move', 'idle'], attack: ['attack', 'move', 'idle'], move_attack: ['move_attack', 'move', 'idle'], hit: ['hit', 'move', 'idle'], death: ['death'] };
+function pickSheet(owner, action) {
+  for (const a of FALLBACK[action]) { const s = SHEETS[`${owner}/${a}`]; if (s) return [s, a]; }
+  return [null, action];
+}
+// 경과 시간 → 칸 번호. 반복이 아니면 마지막 칸에서 멈춤
+// owner = 'player' 면 주인공 전용 설정(PLAYER_ANIM.actions) 사용
+const animLen = (sh, action, owner) => animSpec(owner, action).frames?.length ?? sh.frames;
+function animFrame(sh, action, elapsed, owner) {
+  const A = animSpec(owner, action), n = animLen(sh, action, owner);
+  const f = Math.floor(Math.max(0, elapsed) * A.fps);
+  const i = A.loop ? f % n : Math.min(n - 1, f);
+  return A.frames ? A.frames[i] % sh.frames : i;
+}
+const animDone = (sh, action, elapsed, owner) => elapsed * animSpec(owner, action).fps >= animLen(sh, action, owner);
+// 몸 움직임 (그림 칸은 그대로 두고 코드로 늘이고·띄우고·밀어냄)
+//  breathe(숨쉬기): 발은 바닥에 붙인 채 몸을 위로 살짝 늘였다 되돌림 → 머리·어깨가 천천히 오르내림
+//  hop(제자리 뛰기): 공중에 있는 동안 떠오르며 세로로 살짝 늘고, 땅에 닿아 있는 동안 납작해짐
+//  recoil(공격 반동): 쏜 순간 뒤로 밀리며 앞뒤로 눌렸다가 부드럽게 원래대로 (elapsed = 마지막 발사 뒤 지난 시간)
+// 반환: sq = 세로로 늘어남(+)/납작함(-) (가로는 반대로), sy = 세로로만 늘어남, lift = 떠오른 높이, push = 뒤로 밀린 거리 (모두 그림 높이 기준 비율)
+const NO_MOTION = { sq: 0, sy: 0, lift: 0, push: 0 };
+function bodyMotion(action, elapsed = 0, owner = 'player') {
+  const A = animSpec(owner, action);
+  if (A.breathe) {
+    const s = (1 - Math.cos(animNow() * A.breathe.speed)) / 2; // 0 → 1 → 0 부드럽게
+    return { sq: 0, sy: s * A.breathe.amount, lift: 0, push: 0 };
   }
-  return Math.floor(t * (moving ? S.fps : S.idleFps)) % S.frames;
+  if (A.hop) {
+    const s = Math.sin(animNow() * A.hop.speed);
+    return s > 0 ? { sq: s * A.hop.stretch, sy: 0, lift: s * A.hop.height, push: 0 } : { sq: s * A.hop.squash, sy: 0, lift: 0, push: 0 };
+  }
+  if (A.recoil) {
+    const k = Math.exp(-Math.max(0, elapsed) / A.recoil.time); // 1 → 0 으로 부드럽게 줄어듦
+    return { sq: k * A.recoil.squash, sy: 0, lift: 0, push: k * A.recoil.push };
+  }
+  return NO_MOTION;
 }
-// 발끝을 (gx, gy)에 맞춰 그림. 그린 그림의 몸 중심 y를 돌려줌
-function drawSheet(f, gx, gy, flip) {
-  const S = PLAYER_SHEET, im = S.img;
-  const fw = im.width / S.cols, fh = im.height / S.rows, h = S.height, w = h * fw / fh;
-  ctx.save(); ctx.translate(gx, gy);
+// 시트의 한 칸 그리기. (x, y) = 기준점, anchorY = 칸 안에서 기준점의 세로 위치(0.5 = 가운데, 0.94 = 발)
+// mo = bodyMotion() 결과 (발을 기준으로 늘이고 줄인 뒤 lift 만큼 띄우고, 바라보는 반대쪽으로 push 만큼 밀어냄)
+function drawFrame(sh, f, x, y, h, anchorY, flip, pixel, mo = NO_MOTION) {
+  const w = h * sh.fw / sh.fh;
+  ctx.save(); ctx.translate(x, y - mo.lift * h);
+  if (sh.scale) ctx.scale(sh.scale, sh.scale); // 그림마다 다른 캐릭터 키 맞춤 (발 기준점에서 확대·축소)
   if (flip) ctx.scale(-1, 1);
-  if (S.pixelArt) ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(im, (f % S.cols) * fw, Math.floor(f / S.cols) * fh, fw, fh, -w / 2, -h * S.footY, w, h);
+  if (mo.push) ctx.translate(-mo.push * h, 0);
+  if (mo.sq || mo.sy) ctx.scale(1 - mo.sq, 1 + mo.sq + mo.sy);
+  if (pixel) ctx.imageSmoothingEnabled = false;
+  // 어긋난 시트 보정 (SHEET_LAYOUT_OVERRIDE 의 dy·cutTop, 원본 픽셀 → 그리는 크기로 환산)
+  const k = h / sh.fh, cut = sh.cutTop ? sh.cutTop[f] || 0 : 0, dy = sh.dy ? sh.dy[f] || 0 : 0, dx = sh.dx ? sh.dx[f] || 0 : 0;
+  ctx.drawImage(sh.img, (f % sh.cols) * sh.fw, Math.floor(f / sh.cols) * sh.fh + cut, sh.fw, sh.fh - cut,
+    -w / 2 + dx * k, -h * anchorY + (cut + dy) * k, w, h - cut * k);
   ctx.restore();
-  return gy - h * S.footY / 2;
+}
+// 8방향 회전 시트용: 화면 각도 → 방향 칸
+const dirFrame = ang => { const d = ((Math.round((Math.PI / 2 - ang) / (Math.PI / 4)) % 8) + 8) % 8; return PLAYER_ANIM.dirFrames[d] ?? d; };
+const animNow = () => perfNow / 1000; // 애니메이션 시계 (일시정지·결과 화면에서도 흐름)
+
+// 무기 그림을 (x, y)에 ang 방향으로 그림. 왼쪽을 향하면 뒤집혀 보이지 않게 위아래 반전
+function drawWeaponAt(tier, x, y, len, ang) {
+  const im = IMG['weapon_' + tier];
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+  if (Math.cos(ang) < 0) ctx.scale(1, -1);
+  if (im) { const h = len * im.height / im.width; ctx.drawImage(im, -len * 0.3, -h / 2, len, h); }
+  else { const s = len / 280; ctx.scale(s, s); ctx.translate(80, 0); drawWeapon(tier, perfNow / 1000); }
+  ctx.restore();
 }
 
 // 이미지가 있으면 (x, y) 중심에 그리고 true. 없으면 false → 호출한 쪽이 기본 도형을 그림
@@ -567,18 +763,40 @@ function useItem(type) {
 }
 
 // 하트 단위 체력 게이지
+// 체력 게이지: [하트 배지] + [게이지(가운데에 숫자)]. 칸 구분은 위아래 가장자리의 짧은 눈금만 (숫자를 가로지르지 않게)
+// (x, y) = 하트 배지 왼쪽 위, w = 게이지 길이, h = 게이지 높이. 전체 폭 = hpBarTotalW(w, h)
 function drawHpBar(x, y, w, h, hp, max) {
-  ctx.fillStyle = '#1a2030'; ctx.beginPath(); ctx.roundRect(x, y, w, h, h / 2); ctx.fill();
+  const bx = x + h * 0.9, R = h * 0.82, cx = x + R * 0.95, cy = y + h / 2;
+  // 게이지 바탕 + 채움
+  ctx.fillStyle = '#1a2030'; ctx.beginPath(); ctx.roundRect(bx, y, w, h, h / 2); ctx.fill();
   if (hp > 0) {
-    const g = ctx.createLinearGradient(x, 0, x + w, 0);
+    const g = ctx.createLinearGradient(bx, 0, bx + w, 0);
     g.addColorStop(0, '#ff3b6b'); g.addColorStop(1, '#ff8fb0');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x, y, Math.max(h, w * hp / max), h, h / 2); ctx.fill();
+    ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(bx, y, Math.max(h, w * hp / max), h, h / 2); ctx.fill();
   }
-  ctx.strokeStyle = '#0b0e17'; ctx.lineWidth = 2;
-  for (let i = 1; i < max; i++) { const sx = x + w * i / max; ctx.beginPath(); ctx.moveTo(sx, y); ctx.lineTo(sx, y + h); ctx.stroke(); }
-  ctx.font = `bold ${Math.round(h * 0.75)}px system-ui, sans-serif`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#fff'; ctx.fillText(`❤ ${hp} / ${max}`, x + 8, y + h / 2 + 1);
+  ctx.strokeStyle = '#ffffff33'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(bx, y, w, h, h / 2); ctx.stroke();
+  // 칸 눈금 (위·아래 가장자리에만)
+  ctx.strokeStyle = '#0b0e17aa'; ctx.lineWidth = 2;
+  for (let i = 1; i < max; i++) {
+    const sx = bx + w * i / max, t = h * 0.22;
+    ctx.beginPath(); ctx.moveTo(sx, y); ctx.lineTo(sx, y + t); ctx.moveTo(sx, y + h - t); ctx.lineTo(sx, y + h); ctx.stroke();
+  }
+  // 가운데 숫자 (어두운 외곽선으로 어떤 색 위에서도 읽히게)
+  ctx.font = hpLabelFont(h); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round'; ctx.lineWidth = 3.5; ctx.strokeStyle = '#0b0e17d9';
+  const label = hpLabel(hp, max), tx = bx + w / 2 + h * 0.2, ty = cy + 1;
+  ctx.strokeText(label, tx, ty); ctx.fillStyle = '#fff'; ctx.fillText(label, tx, ty);
+  // 하트 배지 (게이지 왼쪽 끝을 덮음)
+  ctx.fillStyle = '#2a1222'; ctx.strokeStyle = hp <= 0 ? '#5d6883' : '#ff5e7a'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.font = `${Math.round(h * 0.9)}px "Segoe UI Symbol", system-ui, sans-serif`; ctx.fillStyle = hp <= 0 ? '#5d6883' : '#ff4d6d';
+  ctx.fillText('❤', cx, cy + 1);
 }
+// 체력 게이지 길이 (하트 배지 제외)
+const hpBarW = () => Math.min(200, W * 0.24);
+const hpBarTotalW = (w, h) => h * 0.9 + w;
+const hpLabel = (hp, max) => `${hp} / ${max}`;
+const hpLabelFont = h => `bold ${Math.round(h * 0.8)}px system-ui, "Malgun Gothic", sans-serif`;
 
 function drawHealIcon(x, y, r, type, t = 0) {
   if (sprite('item_' + type, x, y, r * 2.4, r * 2.4)) return;
@@ -614,13 +832,15 @@ function drawToasts(dt) {
 const JW = 400, JH = 600, DANGER = 95, DROP_Y = 45;
 // 낙하 느낌 조절: 숫자가 작을수록 천천히 떨어짐 (1000 = 실제 지구 중력, 통 40×60cm 기준)
 const UNITS_PER_M = 380;
-const BOUNCE = 0.42;            // 바닥·벽 반발 계수 (0 = 안 튐, 1 = 완전 탄성)
-const ORB_BOUNCE = 0.06;        // 코어끼리 부딪힐 때 반발 계수
+const BOUNCE = 0.12;            // 바닥·벽 반발 계수 (0 = 안 튐, 1 = 완전 탄성)
+const ORB_BOUNCE = 0;           // 코어끼리 부딪힐 때 반발 계수 (0 = 튕기지 않고 얹힘)
+const MERGE_REACH = 4;          // 같은 단계는 이만큼 떨어져 있어도 닿은 것으로 보고 바로 합성 (튕겨 나가기 전에 붙도록)
+const PUSH_KEEP = 0.3;          // 겹침을 풀며 밀어낸 거리 중 속도로 남기는 비율 (작을수록 밀려나도 튀어 오르지 않음)
 // 구르기(구슬처럼 회전): 접촉면 마찰이 미끄러짐을 회전으로 바꿈. 0 = 미끄러짐만, 1 = 즉시 구름
 const ROLL_GRIP = 0.5;          // 코어끼리 접촉 마찰
 const FLOOR_GRIP = 0.6;         // 바닥·벽 접촉 마찰
 const ROLL_DAMP = 0.6;          // 구름 저항 (초당 회전 감쇠)
-const BOUNCE_MIN_SPEED = 220;   // 이보다 느린 충돌은 튕기지 않음
+const BOUNCE_MIN_SPEED = 320;   // 이보다 느린 충돌은 튕기지 않음
 
 // 착지 순간 찌그러짐 애니메이션 (스쿼시 & 스트레치)
 function impact(o, speed) {
@@ -650,7 +870,7 @@ function tryDrop() {
 
 function physics(dt) {
   const SUB = 12, h = dt / SUB, GRAV = 9.8 * UNITS_PER_M;
-  const VMAX = 8000 * h, VUP = 480 * h; // 위로 튀는 속도 상한 (바운스는 허용, 과한 튕김은 차단)
+  const VMAX = 8000 * h, VUP = 260 * h; // 위로 튀는 속도 상한 (작은 바운스만 허용, 과한 튕김은 차단)
   const DRAG = 1 - 0.4 * h;            // 약한 공기저항
   const E = BOUNCE, VMIN = BOUNCE_MIN_SPEED * h; // 이 속도 이상으로 부딪힐 때만 튕김 (정지 상태 떨림 방지)
   const orbs = G.orbs;
@@ -680,8 +900,9 @@ function physics(dt) {
       for (let j = i + 1; j < orbs.length; j++) {
         const b = orbs[j]; if (b.dead) continue;
         const dx = b.x - a.x, dy = b.y - a.y, min = a.r + b.r, d2 = dx * dx + dy * dy;
+        const same = a.tier === b.tier && a.tier < MAX_TIER && !a.heal && !b.heal;
+        if (same && d2 < (min + MERGE_REACH) ** 2) { mergeOrbs(a, b); break; } // 튕기기 전에 먼저 합성
         if (d2 >= min * min) continue;
-        if (a.tier === b.tier && a.tier < MAX_TIER && !a.heal && !b.heal) { mergeOrbs(a, b); break; }
         const d = Math.sqrt(d2) || 0.01, ov = min - d, nx = dx / d, ny = dy / d;
         // 질량 = 부피(r³): 큰 코어는 작은 코어에 부딪혀도 거의 밀리지 않음
         const ma = a.r ** 3, mb = b.r ** 3, tot = ma + mb;
@@ -702,19 +923,22 @@ function physics(dt) {
           a.w += 2.5 * P / (ma * a.r) / h;
           b.w += 2.5 * P / (mb * b.r) / h;
         }
-        a.x -= nx * ov * (mb / tot); a.y -= ny * ov * (mb / tot);
-        b.x += nx * ov * (ma / tot); b.y += ny * ov * (ma / tot);
+        // 겹침 풀기: 위치는 밀어내되 그 거리 대부분은 속도로 남기지 않음 (커지는 합성 코어에 밀려도 튀어 나가지 않게)
+        const ca = ov * (mb / tot), cb = ov * (ma / tot), lose = 1 - PUSH_KEEP;
+        a.x -= nx * ca; a.y -= ny * ca; a.px -= nx * ca * lose; a.py -= ny * ca * lose;
+        b.x += nx * cb; b.y += ny * cb; b.px += nx * cb * lose; b.py += ny * cb * lose;
       }
     }
     // 겹침 보정으로 순간적으로 위로 솟구치지 않도록, 한 스텝에 올라갈 수 있는 거리 제한
     for (const o of orbs) if (o.py - o.y > VUP) o.y = o.py - VUP;
     for (const o of orbs) {
       const vx = o.x - o.px, vy = o.y - o.py;
-      if (o.x < o.r) { o.x = o.r; if (vx < -VMIN) { o.px = o.x - vx * E; impact(o, -vx / h); } wallFriction(o, -1, 0, FLOOR_GRIP); }
-      if (o.x > JW - o.r) { o.x = JW - o.r; if (vx > VMIN) { o.px = o.x - vx * E; impact(o, vx / h); } wallFriction(o, 1, 0, FLOOR_GRIP); }
+      // 벽·바닥에 박힌 만큼 밀어낼 때 튕기는 속도가 생기지 않도록: 튕기지 않는 경우엔 벽 쪽 속도만 0으로
+      if (o.x < o.r) { o.x = o.r; if (vx < -VMIN) { o.px = o.x - vx * E; impact(o, -vx / h); } else if (o.x > o.px) o.px = o.x; wallFriction(o, -1, 0, FLOOR_GRIP); }
+      if (o.x > JW - o.r) { o.x = JW - o.r; if (vx > VMIN) { o.px = o.x - vx * E; impact(o, vx / h); } else if (o.x < o.px) o.px = o.x; wallFriction(o, 1, 0, FLOOR_GRIP); }
       if (o.y > JH - o.r) {
         o.y = JH - o.r;
-        if (vy > VMIN) { o.py = o.y + vy * E; impact(o, vy / h); }
+        if (vy > VMIN) { o.py = o.y + vy * E; impact(o, vy / h); } else if (o.y < o.py) o.py = o.y;
         wallFriction(o, 0, 1, FLOOR_GRIP); // 바닥에서 굴러감
         o.px += (o.x - o.px) * 0.002;      // 약한 구름 저항
       }
@@ -873,10 +1097,9 @@ function renderMerge() {
   ctx.font = 'bold 14px system-ui, sans-serif'; ctx.fillStyle = '#8390ab'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   ctx.fillText('NEXT', JW + 18, 20);
   drawOrb(JW + 18 + ORBS[G.next].r, 30 + ORBS[G.next].r, ORBS[G.next].r, G.next);
-  ctx.font = '12px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = '#8390ab';
-  ctx.fillText('좌클릭: 떨어뜨리기', JW + 18, 220);
-  ctx.fillText('우클릭: 과립 분해 → ATP', JW + 18, 238);
-  ctx.fillStyle = '#ffe066'; ctx.fillText(`→ 🧬 상점에서 리포좀·스킨 구매`, JW + 18, 256);
+  ctx.font = '15px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = '#aab4cc';
+  ctx.fillText('클릭  떨어뜨리기', JW + 18, 224);
+  ctx.fillText('우클릭  분해 → ATP', JW + 18, 248);
   ctx.restore();
 
   // 상단 정보바
@@ -998,12 +1221,53 @@ function updateHub(dt) {
   hubSparks = hubSparks.filter(p => p.t < p.life);
 }
 
+// 메인 화면 주인공: 발을 (x, foot)에 두고 높이 h로. idle 시트(없으면 move) + 손에 든 무기
+function drawHubHero(x, foot, h, wt, t) {
+  const A = PLAYER_ANIM, [sh, act] = pickSheet('player', 'idle');
+  const mo = bodyMotion(sh ? act : 'idle'), bob = -mo.lift * h;  // 무기는 몸을 따라 뛰고, 착지 때 같이 눌림
+  const hand = (sh && animSpec('player', act).hand) || { x: A.handX, y: A.handY }; // 대기 그림의 손 위치
+  const hx = x + hand.x * (1 - mo.sq) * h, hy = foot - (hand.y * (1 + mo.sq + mo.sy) + mo.lift) * h, ang = -0.18 + Math.sin(t * 1.1) * 0.03;
+  // 발밑 그림자 (뛰어오르면 작아짐)
+  const shadow = 1 - mo.lift * 4;
+  ctx.fillStyle = 'rgba(0,0,0,.35)';
+  ctx.beginPath(); ctx.ellipse(x, foot, h * 0.32 * shadow, h * 0.06 * shadow, 0, 0, Math.PI * 2); ctx.fill();
+  if (sh) {
+    const f = A.mode === 'direction' && act === 'idle' ? dirFrame(Math.PI / 2) : animFrame(sh, act, animNow(), 'player');
+    drawFrame(sh, f, x, foot, h, A.footY, false, A.pixelArt, mo);
+  } else { // 그림이 없을 때: 스킨 색 동그라미
+    const r = h * 0.3;
+    ctx.fillStyle = skinOf().color; ctx.shadowColor = ORBS[wt].color; ctx.shadowBlur = 24;
+    ctx.beginPath(); ctx.arc(x, foot - r * 1.1 + bob, r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+  }
+  // 무기 빛 + 무기
+  const col = ORBS[wt].color, glow = ctx.createRadialGradient(hx + h * 0.25, hy, 2, hx + h * 0.25, hy, h * 0.5);
+  glow.addColorStop(0, col + '40'); glow.addColorStop(1, 'transparent');
+  ctx.fillStyle = glow; ctx.fillRect(hx - h * 0.4, hy - h * 0.6, h * 1.4, h * 1.2);
+  drawWeaponAt(wt, hx, hy, h * A.weaponLen, ang);
+}
+
+// 메인 화면 배치 (renderHub 와 튜토리얼 조명 위치가 같은 값을 쓰도록 한 곳에서 계산)
+function hubLayout() {
+  const avail = H - NAV_H - HUB_STAGE_STRIP; // 아래쪽 스테이지 표시 줄을 뺀 높이
+  const cx = W / 2, cy = Math.max(170, avail * 0.46);
+  const sc = Math.max(0.2, Math.min(1.6, (W - 40) / 300, avail / 420)); // 창이 아주 작아도 음수가 되지 않게
+  const py = cy + 95 * sc;                                                       // 받침대 중심
+  const heroH = Math.max(60, Math.min(PLAYER_ANIM.hubHeight * Math.min(1, sc), py - 110));
+  const sy = py + 50 * sc + 20;                                                  // 전투력 글자 줄
+  return { cx, cy, sc, py, heroH, sy, hpW: hpBarW(), stageY: H - NAV_H - HUB_STAGE_STRIP / 2 - 4 };
+}
+const HUB_STAGE_STRIP = 48; // 메인 화면 아래쪽(하단 메뉴 바로 위) 스테이지 표시 줄 높이
+
 function renderHub() {
   const st = calcStats(G.orbs), col = ORBS[st.wt].color, w = WEAPONS[st.wt], rec = recommendPower(G.stage);
   const t = perfNow / 1000;
-  const cx = W / 2, cy = Math.max(170, (H - NAV_H) * 0.46);
-  const sc = Math.max(0.2, Math.min(1.6, (W - 40) / 300, (H - NAV_H) / 420)); // 창이 아주 작아도 음수가 되지 않게
+  const { cx, cy, sc, py, heroH, sy, hpW } = hubLayout();
 
+  // 배경 그림 (assets/ui/hub_bg.png, 화면을 꽉 채우게)
+  if (IMG.hub_bg) {
+    const im = IMG.hub_bg, k = Math.max(W / im.width, H / im.height);
+    ctx.drawImage(im, (W - im.width * k) / 2, (H - im.height * k) / 2, im.width * k, im.height * k);
+  }
   // 배경 글로우 & 회전 광선
   const bg = ctx.createRadialGradient(cx, cy, 10, cx, cy, 300 * sc);
   bg.addColorStop(0, col + '33'); bg.addColorStop(1, 'transparent');
@@ -1014,62 +1278,62 @@ function renderHub() {
   ctx.restore();
 
   // 받침대
-  const py = cy + 95 * sc;
   ctx.fillStyle = '#151c2e'; ctx.strokeStyle = col + '88'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.ellipse(cx, py, 150 * sc, 26 * sc, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.strokeStyle = col + '44';
   ctx.beginPath(); ctx.ellipse(cx, py, 110 * sc, 18 * sc, 0, 0, Math.PI * 2); ctx.stroke();
 
-  // 턴어라운드: 가로 스케일을 cos 로 바꿔 Y축 회전처럼 보이게
-  const spin = Math.cos(t * 1.1);
-  ctx.save();
-  ctx.translate(cx, cy + Math.sin(t * 2) * 6 * sc);
-  ctx.scale(sc * (Math.abs(spin) < 0.06 ? 0.06 * Math.sign(spin || 1) : spin), sc);
-  if (spin < 0) ctx.filter = 'brightness(0.6)'; // 뒷면은 어둡게
-  drawWeapon(st.wt, t);
-  ctx.restore();
+  // 받침대 위에서 무기를 들고 대기(idle)하는 주인공
+  drawHubHero(cx, py, heroH, st.wt, t);
 
   for (const p of hubSparks) { ctx.globalAlpha = 1 - p.t / p.life; ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, p.s, p.s); }
   ctx.globalAlpha = 1;
 
-  // 체력 게이지 (좌상단)
-  drawHpBar(16, 18, Math.min(220, W * 0.32), 22, G.hp, st.hp);
-  ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.font = '12px system-ui, "Malgun Gothic", sans-serif';
-  ctx.fillStyle = G.hp <= 0 ? '#ff5e7a' : '#8390ab';
-  ctx.fillText(G.hp <= 0 ? `체력 없음 · 전투 불가 · ${regenText()}` : regenText(), 18, 44);
-
-  // 텍스트
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = 'bold 15px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = regionOf(G.stage).line;
-  ctx.fillText(`STAGE ${G.stage}  ·  ${stageLabel(G.stage)}`, cx, 26);
-  if (isBossStage(G.stage)) {
-    const bd = BOSSES[bossFor(G.stage)];
-    ctx.font = 'bold 14px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = bd.color;
-    ctx.fillText(`⚠ BOSS · ${bd.name}`, cx, 46);
+  // 왼쪽 위: 체력 게이지. 체력이 줄었을 때만 회복 안내, 0이면 경고
+  drawHpBar(16, 18, hpW, 22, G.hp, st.hp);
+  if (G.hp < st.hp) {
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.font = '13px system-ui, "Malgun Gothic", sans-serif';
+    ctx.fillStyle = G.hp <= 0 ? '#ff5e7a' : '#8390ab';
+    ctx.fillText(G.hp <= 0 ? `전투 불가 · ${regenText()}` : regenText(), 16 + 22 * 0.9 + 6, 46);
   }
+
+  // 가운데 위: 무기 이름
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.font = `bold ${Math.round(30 * Math.min(1, sc + 0.2))}px system-ui, "Malgun Gothic", sans-serif`;
   ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 16;
-  ctx.fillText(`Lv${st.wt} ${w.name}`, cx, 78); ctx.shadowBlur = 0;
-  // 우상단: 재화 & 변이
-  ctx.textAlign = 'right'; ctx.font = 'bold 14px system-ui, "Malgun Gothic", sans-serif';
-  ctx.fillStyle = '#ffe066'; ctx.fillText(`${GOLD_ICON} ${G.gold.toLocaleString()} ${CUR}`, W - 16, 52);
-  ctx.fillStyle = '#c9a8ff'; ctx.fillText(`🧬 기억 세포 ${G.memory}`, W - 16, 72);
-  if (G.mutations.length) {
-    ctx.font = '12px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = '#ff8fa3';
-    ctx.fillText(`변이: ${G.mutations.map(k => MUTATIONS[k].icon + MUTATIONS[k].name).join(' · ')}`, W - 16, 92);
-  }
-  ctx.textAlign = 'center';
+  ctx.fillText(`Lv${st.wt} ${w.name}`, cx, 44); ctx.shadowBlur = 0;
 
-  const sy = py + 50 * sc + 20;
-  ctx.font = 'bold 26px system-ui, sans-serif'; ctx.fillStyle = st.power >= rec ? '#5ef0c0' : '#ffe066';
+  // 받침대 아래: 전투력 (권장보다 낮으면 노란색) + 한 줄 요약
+  ctx.font = 'bold 28px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = st.power >= rec ? '#5ef0c0' : '#ffe066';
   ctx.fillText(`전투력 ${st.power.toLocaleString()}`, cx, sy);
-  ctx.font = '14px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = '#8390ab';
-  ctx.fillText(`권장 전투력 ${rec.toLocaleString()} / 무기 Lv${recommendLv(G.stage)}`, cx, sy + 26);
-  ctx.fillText(`공격력 x${st.atk.toFixed(2)}  ·  최대 체력 ${st.hp}  ·  발사 ${w.shots}발  ·  남은 과립 ${G.drops}`, cx, sy + 46);
-  const sk = skinOf();
-  ctx.fillStyle = sk.color;
-  ctx.fillText(`👕 ${sk.name} · 이동속도 ${Math.round(playerSpeed(st.wt, sk))} / 최대 ${PLAYER_SPEED_MAX}${sk.abilityDesc ? ' · ' + sk.abilityDesc : ''}`, cx, sy + 66);
-  if (st.power < rec) { ctx.fillStyle = '#ffb84d'; ctx.fillText('합성실에서 더 강해지면 도전이 쉬워집니다', cx, sy + 88); }
+  ctx.font = '15px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = '#aab4cc';
+  ctx.fillText(`권장 ${rec.toLocaleString()}   ·   남은 과립 ${G.drops}`, cx, sy + 30);
+
+  // 가운데 아래(하단 메뉴 바로 위): 다음에 도전할 스테이지 표시 (보스 스테이지면 보스 이름, 변이가 있으면 그 위에)
+  const r = hubStageRect();
+  ctx.fillStyle = '#121827e6'; ctx.strokeStyle = regionOf(G.stage).edge; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, r.h / 2); ctx.fill(); ctx.stroke();
+  const [t1, t2] = hubStageText();
+  ctx.font = HUB_FONT.stage; const w1 = ctx.measureText(t1).width;
+  const w2 = t2 ? (ctx.font = HUB_FONT.boss, ctx.measureText(HUB_STAGE_GAP + t2).width) : 0;
+  let tx = cx - (w1 + w2) / 2;
+  ctx.textAlign = 'left'; ctx.font = HUB_FONT.stage; ctx.fillStyle = regionOf(G.stage).line; ctx.fillText(t1, tx, r.y + r.h / 2 + 1);
+  if (t2) { ctx.font = HUB_FONT.boss; ctx.fillStyle = BOSSES[bossFor(G.stage)].color; ctx.fillText(HUB_STAGE_GAP + t2, tx + w1, r.y + r.h / 2 + 1); }
+  if (G.mutations.length) {
+    ctx.textAlign = 'center'; ctx.font = '13px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = '#ff8fa3';
+    ctx.fillText(`변이: ${G.mutations.map(k => MUTATIONS[k].icon + MUTATIONS[k].name).join(' · ')}`, cx, r.y - 12);
+  }
+}
+// 메인 화면 글자 (튜토리얼 조명 크기 계산에도 같은 값 사용)
+const HUB_FONT = { stage: 'bold 16px system-ui, "Malgun Gothic", sans-serif', boss: 'bold 15px system-ui, "Malgun Gothic", sans-serif' };
+const HUB_STAGE_GAP = '   ⚠ BOSS ';
+// [스테이지 글자, 보스 이름(보스 스테이지일 때만)]
+const hubStageText = () => [`STAGE ${G.stage}  ·  ${stageLabel(G.stage)}`, isBossStage(G.stage) ? BOSSES[bossFor(G.stage)].name : ''];
+// 아래쪽 스테이지 표시 알약 모양 영역
+function hubStageRect() {
+  const [t1, t2] = hubStageText(), L = hubLayout();
+  const w = textW(HUB_FONT.stage, t1) + (t2 ? textW(HUB_FONT.boss, HUB_STAGE_GAP + t2) : 0) + 40, h = 34;
+  return { x: L.cx - w / 2, y: L.stageY - h / 2, w, h };
 }
 
 // ===================================================================
@@ -1110,9 +1374,10 @@ function renderBackdrop() {
 
   // 가장 먼 층 (카메라 이동의 8%만 따라감) — 체액 속을 떠다니는 작은 입자 + 은은한 빛
   const fx = W / 2 - ox * 0.08, fy = H / 2 - oy * 0.08;
-  if (IMG.bg_far) {
+  const far = IMG["bg_far_" + R.key] || IMG.bg_far;
+  if (far) {
     const s = Math.max(W, H) * 2.2;
-    ctx.drawImage(IMG.bg_far, fx - s / 2, fy - s / 2 * IMG.bg_far.height / IMG.bg_far.width, s, s * IMG.bg_far.height / IMG.bg_far.width);
+    ctx.drawImage(far, fx - s / 2, fy - s / 2 * far.height / far.width, s, s * far.height / far.width);
   } else {
     const pg = ctx.createRadialGradient(fx + 520, fy - 260, 40, fx + 520, fy - 260, 620);
     pg.addColorStop(0, R.glow); pg.addColorStop(1, 'rgba(0,0,0,0)');
@@ -1127,9 +1392,10 @@ function renderBackdrop() {
 
   // 중간 층 (카메라 이동의 30%) — 멀리 떠다니는 커다란 세포들
   const mx = W / 2 - ox * 0.3, my = H / 2 - oy * 0.3;
-  if (IMG.bg_mid) {
+  const mid = IMG["bg_mid_" + R.key] || IMG.bg_mid;
+  if (mid) {
     const s = Math.max(W, H) * 2.6;
-    ctx.drawImage(IMG.bg_mid, mx - s / 2, my - s / 2 * IMG.bg_mid.height / IMG.bg_mid.width, s, s * IMG.bg_mid.height / IMG.bg_mid.width);
+    ctx.drawImage(mid, mx - s / 2, my - s / 2 * mid.height / mid.width, s, s * mid.height / mid.width);
   } else {
     for (const r of BACKDROP.rocks) {
       const x = mx + r.x, y = my + r.y + Math.sin(t * 0.4 + r.x) * 10;
@@ -1247,12 +1513,12 @@ function startBattle() {
   B = {
     stage: G.stage, cycle: cycleOf(G.stage), region: regionOf(G.stage), bossKey, bossDef: bossKey ? BOSSES[bossKey] : null,
     wave: 0, waves: 3, queue: [], spawnT: 0, spawnCount: 0, betweenT: 1.2, t: 0, paused: false,
-    weapon: WEAPONS[st.wt], color: ORBS[st.wt].color, atk: st.atk * (skin.atk ?? 1) * memAtk(), rateMul: (skin.rate ?? 1) * memRate(), skin,
+    wt: st.wt, weapon: WEAPONS[st.wt], color: ORBS[st.wt].color, atk: st.atk * (skin.atk ?? 1) * memAtk(), rateMul: (skin.rate ?? 1) * memRate(), skin,
     skill: 0, skillReady: false, menu: false, flashT: 0, atpGained: 0,
     player: { x: px, y: py, r: 13, maxHp: st.hp, inv: 0, cd: 0, ang: 0, speed: playerSpeed(st.wt, skin), queued: false, moving: false, // 체력은 G.hp 를 그대로 사용
       shield: skin.ability === 'shield', shieldT: 0, dashT: 0, dashCd: 0, dx: 1, dy: 0 },
     cam: { x: px, y: py },
-    obstacles: [], enemies: [], bullets: [], eBullets: [], parts: [], texts: [], pickups: [], rings: [], marks: [], pools: [],
+    obstacles: [], enemies: [], bullets: [], eBullets: [], parts: [], texts: [], pickups: [], rings: [], marks: [], pools: [], corpses: [],
   };
   B.obstacles = genObstacles();
   bText(`STAGE ${B.stage} · ${B.region.name} ${regionStep(B.stage)}/${REGION_LEN}`, '#e8ecf5', 36, 1.4);
@@ -1695,13 +1961,28 @@ function updateMarks(dt) {
   }
 }
 
-// 플레이어 그림(스프라이트) 반지름. 적은 이 안으로 들어오지 못함
+// 플레이어 발밑 몸 반지름 (고정 구조물에 밀리는 판정 등 바닥 기준)
 const playerBodyR = () => B.player.r * 1.4;
-// 적을 플레이어 몸 밖으로 밀어냄. 닿아 있으면 true
+// 그림 확대 배율 (원래 높이 58px 기준). 발밑 고리·그림자 크기에 사용
+const playerVisK = () => PLAYER_ANIM.height / 58;
+// 피격 판정 캡슐 (바닥 좌표로 옮긴 것). 세로 선분 (x, y1)~(x, y2) 에서 r 안이면 닿음
+//   x, y = 캡슐 가운데 (조준·발사 기준점), r = 적 탄 판정 폭, body = 적 몸과 닿는 판정 폭 (둘 다 hitScale 배)
+function playerHit() {
+  const p = B.player, A = PLAYER_ANIM, lift = z => Math.max(0, z - A.hitZ) / TILT;
+  let y1, y2;
+  if (SHEETS['player/idle'] || SHEETS['player/move']) {
+    y1 = p.y - lift(A.height * (A.footY - A.hitTop));    // 캡슐 위쪽 끝 (화면 위 = 바닥 좌표에서 북쪽)
+    y2 = p.y - lift(A.height * (A.footY - A.hitBottom)); // 캡슐 아래쪽 끝
+  } else y1 = y2 = p.y - lift(p.r + 4);                   // 그림이 없으면 기본 도형 높이의 원
+  return { x: p.x, y: (y1 + y2) / 2, y1, y2, r: p.r * A.hitScale, body: p.r * 1.4 * A.hitScale };
+}
+// 캡슐 중심선에서 (px, py) 에 가장 가까운 점
+const hitNearest = (c, px, py) => ({ x: c.x, y: Math.max(c.y1, Math.min(c.y2, py)) });
+// 적을 플레이어 몸(피격 판정 캡슐) 밖으로 밀어냄. 닿아 있으면 true
 function separateFromPlayer(e) {
-  const p = B.player, minD = e.r + playerBodyR();
-  const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 0.01;
-  if (d < minD) { e.x = p.x + dx / d * minD; e.y = p.y + dy / d * minD; pushOut(e, e.r); }
+  const c = playerHit(), n = hitNearest(c, e.x, e.y), minD = e.r + c.body;
+  const dx = e.x - n.x, dy = e.y - n.y, d = Math.hypot(dx, dy) || 0.01;
+  if (d < minD) { e.x = n.x + dx / d * minD; e.y = n.y + dy / d * minD; pushOut(e, e.r); }
   return d < minD + 2;
 }
 
@@ -1745,6 +2026,7 @@ function damageEnemy(e, dmg, src) {
   if (e.type === 'boss') dmg = GIMMICKS[BOSSES[e.boss].gimmick].hurt(e, dmg, src);
   const before = e.hp;
   e.hp -= dmg;
+  if (dmg > 0) e.hitAt = animNow(); // 피격 동작
   if (src) {
     e.flash = 0.08;
     if (src.gain && !e.fragile) addSkill(Math.min(dmg, before) / e.maxHp * (e.type === 'boss' ? SKILL_GAIN_BOSS : SKILL_GAIN) * (B.skin.ability === 'sharp' ? 1.3 : 1) * memSkill());
@@ -1754,6 +2036,9 @@ function damageEnemy(e, dmg, src) {
   if (e.type === 'boss' && e.hp > 0) GIMMICKS[BOSSES[e.boss].gimmick].after(e);
   if (e.hp <= 0) {
     e.dead = true;
+    // 쓰러지는 동작: 죽음 시트가 있으면 그 자리에 잠깐 남겨서 재생
+    const ak = enemyAnimKey(e);
+    if (SHEETS[ak + '/death'] && !e.fragile) B.corpses.push({ key: ak, x: e.x, y: e.y, r: e.r, t0: animNow(), flip: B.player.x < e.x });
     if (e.type === 'bomber') bomberBlast(e, false); // 쏴서 터뜨리면 주변 적이 휘말림
     if (e.type === 'boss') { // 보스가 쓰러지면 딸린 구조물도 함께 무너짐
       for (const o of B.enemies) if (!o.dead && (o.type === 'vessel' || (o.type === 'decoy' && o.look === 'boss'))) { o.dead = true; bBurst(o.x, o.y, o.color, 16, 180); }
@@ -1791,7 +2076,7 @@ function addSkill(v) {
 // 특수스킬 사용 (게이지가 가득 찼을 때)
 function useSkill() {
   if (!B || mode !== 'battle' || B.paused || B.skill < 1) return;
-  B.skill = 0; B.skillReady = false;
+  B.skill = 0; B.skillReady = false; markAttack(B.player);
   const p = B.player, w = B.weapon, base = w.dmg * B.atk, a = p.ang, sk = SKILLS[w.skill], col = sk.color;
   const aim = screenToWorld(mouse.x, mouse.y), td = Math.max(60, Math.min(520, Math.hypot(aim.x - p.x, aim.y - p.y)));
   const shot = (ang, o) => B.bullets.push(Object.assign({
@@ -1849,13 +2134,14 @@ function bBurst(x, y, color, n, spd) {
 }
 
 function fire() {
-  const p = B.player, w = B.weapon, ang = p.ang;
+  const p = B.player, w = B.weapon, ang = p.ang, c = playerHit(); // 몸 중심에서 발사
+  markAttack(p);
   for (let i = 0; i < w.shots; i++) {
     const f = w.shots > 1 ? i / (w.shots - 1) - 0.5 : 0;
     const a = ang + f * w.spread, off = f * w.parallel;
     B.bullets.push({
-      x: p.x + Math.cos(ang) * 18 + Math.cos(ang + Math.PI / 2) * off,
-      y: p.y + Math.sin(ang) * 18 + Math.sin(ang + Math.PI / 2) * off,
+      x: c.x + Math.cos(ang) * 18 + Math.cos(ang + Math.PI / 2) * off,
+      y: c.y + Math.sin(ang) * 18 + Math.sin(ang + Math.PI / 2) * off,
       vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, r: w.size,
       dmg: w.dmg * B.atk, pierce: w.pierce + (B.skin.ability === 'sharp' ? 1 : 0), life: 1.2, hit: new Set(), kind: 'shot',
     });
@@ -1874,7 +2160,15 @@ function startDash() {
   bBurst(p.x, p.y, B.skin.color, 10, 140);
 }
 
+// 공격 동작 표시 (적: 0.25초 안에 다시 공격하면 같은 동작을 이어서 재생 / 주인공: 쏠 때마다 처음부터)
+function markAttack(o) {
+  const now = animNow();
+  if (o === B.player || !o.atkAt || now - o.atkAt >= 0.25) o.atkStart = now;
+  o.atkAt = now;
+}
+
 function enemyShoot(e, ang, speed = 230, color) {
+  markAttack(e);
   B.eBullets.push({ x: e.x, y: e.y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed, r: 5, life: 5, color });
 }
 
@@ -1882,11 +2176,11 @@ function hurt(fromX, fromY) {
   const p = B.player;
   if (p.inv > 0 || p.dashT > 0) return; // 무적 시간 / 대시 중
   if (p.shield) { // 철벽: 보호막이 대신 맞음
-    p.shield = false; p.shieldT = 12; p.inv = 0.8; shake = 6;
+    p.shield = false; p.shieldT = 12; p.inv = 0.8; shake = 6; p.hitAt = animNow();
     bBurst(p.x, p.y, '#8ab4ff', 20, 220); bText('보호막!', '#8ab4ff', 22, 0.6);
     return;
   }
-  G.hp = Math.max(0, G.hp - 1); p.inv = 1.4; shake = 10;
+  G.hp = Math.max(0, G.hp - 1); p.inv = 1.4; shake = 10; p.hitAt = animNow();
   if (G.hp >= maxHp() - 1) G.regenAt = Date.now(); // 가득 찬 상태에서 처음 맞으면 회복 타이머 시작
   bBurst(p.x, p.y, '#ff5d6c', 18, 200);
   for (const e of B.enemies) {
@@ -1927,8 +2221,8 @@ function updateBattle(dt) {
   updateCamera(dt);
 
   // 조준: 마우스 화면 좌표 → 월드 좌표
-  const aim = screenToWorld(mouse.x, mouse.y);
-  p.ang = Math.atan2(aim.y - p.y, aim.x - p.x);
+  const aim = screenToWorld(mouse.x, mouse.y), core = playerHit(); // 몸 중심에서 조준 (탄도 몸 중심에서 나감)
+  p.ang = Math.atan2(aim.y - core.y, aim.x - core.x);
   // 사격: 클릭하면 한 발, 누르고 있으면 연사 (발사 간격은 무기 연사력)
   p.cd = Math.max(0, p.cd - dt);
   if (p.cd <= 0 && (mouse.down || p.queued)) { fire(); p.cd = B.weapon.rate * B.rateMul; p.queued = false; }
@@ -2038,7 +2332,7 @@ function updateBattle(dt) {
     if (separateFromPlayer(e)) { // 닿음
       if (e.type === 'decoy') { e.dead = true; bBurst(e.x, e.y, '#8390ab', 10, 120); bText('가짜!', '#e08cff', 22, 0.6); continue; }
       if (e.type === 'bomber') { bomberBlast(e, true); if (mode !== 'battle') return; continue; }
-      hurt(e.x, e.y); if (mode !== 'battle') return;
+      markAttack(e); hurt(e.x, e.y); if (mode !== 'battle') return;
     }
   }
   for (const r of B.rings) { r.t += dt; if (r.t > r.life) r.dead = true; }
@@ -2050,11 +2344,12 @@ function updateBattle(dt) {
     if (q.t > 0.35 && Math.hypot(p.x - q.x, p.y - q.y) < q.r + p.r * 0.5) { hurt(q.x, q.y); if (mode !== 'battle') return; }
   }
 
-  // 적 총알
+  // 적 총알 (몸의 피격 판정 캡슐에 닿으면 피해)
+  const hit = playerHit();
   for (const b of B.eBullets) {
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
     if (b.life <= 0 || pointBlocked(b.x, b.y)) b.dead = true;
-    else if (Math.hypot(b.x - p.x, b.y - p.y) < b.r + p.r - 3) { b.dead = true; hurt(b.x, b.y); if (mode !== 'battle') return; }
+    else if (Math.hypot(b.x - hit.x, b.y - hitNearest(hit, b.x, b.y).y) < b.r + hit.r - 3) { b.dead = true; hurt(b.x, b.y); if (mode !== 'battle') return; }
   }
 
   // 리포좀·ATP 줍기 (가까이 가면 끌려옴. ATP는 더 멀리서 끌려옴)
@@ -2077,6 +2372,7 @@ function updateBattle(dt) {
   for (const q of B.parts) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.92; q.vy *= 0.92; if (q.t > q.life) q.dead = true; }
   for (const t of B.texts) { t.t += dt; if (t.t > t.life) t.dead = true; }
   shake = Math.max(0, shake - dt * 30);
+  B.corpses = B.corpses.filter(c => { const s = SHEETS[c.key + '/death']; return s && !animDone(s, 'death', animNow() - c.t0 - 0.6); }); // 마지막 칸에서 0.6초 머문 뒤 사라짐
   for (const k of ['bullets', 'eBullets', 'enemies', 'parts', 'texts', 'pickups', 'rings', 'marks', 'pools']) B[k] = B[k].filter(o => !o.dead);
 }
 
@@ -2085,7 +2381,8 @@ function drawObstacle(b) {
   if (b.kind === 'box') {
     const x = toSX(b.x), yTop = toSY(b.y, b.z), topH = b.h * TILT, yBase = toSY(b.y + b.h);
     if (x > W || x + b.w < 0 || yBase < 0 || yTop > H) return;
-    if (IMG.obstacle_box) { ctx.drawImage(IMG.obstacle_box, x, yTop, b.w, yBase - yTop); return; }
+    const im = IMG["box_" + B.region.key] || IMG.obstacle_box;
+    if (im) { ctx.drawImage(im, x, yTop, b.w, yBase - yTop); return; }
     const R = B.region; // 조직 덩어리 (지역 색)
     ctx.fillStyle = R.front; ctx.beginPath(); ctx.roundRect(x, yTop + topH * 0.5, b.w, b.z + topH * 0.5, 10); ctx.fill(); // 앞면
     ctx.fillStyle = R.top; ctx.beginPath(); ctx.roundRect(x, yTop, b.w, topH, 14); ctx.fill();                          // 윗면
@@ -2093,7 +2390,8 @@ function drawObstacle(b) {
   } else {
     const x = toSX(b.x), yTop = toSY(b.y, b.z), yBase = toSY(b.y), ry = b.r * TILT;
     if (x + b.r < 0 || x - b.r > W || yBase + ry < 0 || yTop - ry > H) return;
-    if (IMG.obstacle_pillar) { ctx.drawImage(IMG.obstacle_pillar, x - b.r, yTop - ry, b.r * 2, yBase - yTop + ry * 2); return; }
+    const im = IMG["pillar_" + B.region.key] || IMG.obstacle_pillar;
+    if (im) { ctx.drawImage(im, x - b.r, yTop - ry, b.r * 2, yBase - yTop + ry * 2); return; }
     const R = B.region; // 둥근 세포 기둥 (지역 색)
     ctx.fillStyle = R.front;
     ctx.beginPath(); ctx.ellipse(x, yBase, b.r, ry, 0, 0, Math.PI); ctx.lineTo(x - b.r, yTop); ctx.lineTo(x + b.r, yTop); ctx.fill(); // 몸통
@@ -2138,7 +2436,8 @@ function drawEnemy(e) {
   const va = visAlpha(e);
   ctx.globalAlpha = va;
   const hidden = va < 0.5;
-  if (!sprite(enemySpriteKey(e), sx, sy, e.r * 2.4, e.r * 2.4)) {
+  const anim = drawEnemyAnim(e, sx, sy);
+  if (!anim && !sprite(enemySpriteKey(e), sx, sy, e.r * 2.4, e.r * 2.4)) {
     ctx.fillStyle = e.flash > 0 ? '#fff' : e.color;
     ctx.beginPath(); ctx.arc(sx, sy, e.r, 0, Math.PI * 2); ctx.fill();
     if (e.type === 'boss' || e.look === 'boss') { // 보스: 바깥 돌기
@@ -2154,7 +2453,7 @@ function drawEnemy(e) {
       ctx.fillStyle = Math.floor(perfNow / 80) % 2 ? '#ffe066' : '#ff7a2e';
       ctx.beginPath(); ctx.arc(sx + 4, sy - e.r - 7, 3, 0, Math.PI * 2); ctx.fill();
     }
-  } else if (e.flash > 0) {
+  } else if (!anim && e.flash > 0) {
     ctx.globalAlpha = 0.6 * va; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(sx, sy, e.r, 0, Math.PI * 2); ctx.fill();
   }
   ctx.globalAlpha = 1;
@@ -2198,7 +2497,8 @@ function drawEnemy(e) {
   ctx.fillRect(bx, by, bw * ratio, bh);
 }
 
-// 적 그림 키: 보스(와 보스 분신)는 보스 종류별 그림 → 공통 보스 그림 순서
+// 적 그림 키: 보스(와 보스 분신)는 보스 종류별 → 공통 보스 그림. 애니메이션 시트 이름도 같은 규칙 (enemy_ 를 뗀 것)
+const enemyAnimKey = e => (e.type === 'boss' || e.look === 'boss') ? 'boss_' + e.boss : (e.look || e.type);
 function enemySpriteKey(e) {
   if (e.type === 'boss' || e.look === 'boss') return IMG['enemy_boss_' + e.boss] ? 'enemy_boss_' + e.boss : 'enemy_boss';
   return 'enemy_' + (e.look || e.type);
@@ -2206,30 +2506,92 @@ function enemySpriteKey(e) {
 // 화면에 보이는 투명도 (변이 '은신' 중이면 더 흐림)
 const visAlpha = e => e.alpha * (e.mcloak ? 0.2 : 1);
 
+// 적의 지금 동작: [동작, 지난 시간]
+function enemyAction(e) {
+  const now = animNow();
+  if (e.hitAt && now - e.hitAt < 0.3) return ['hit', now - e.hitAt];
+  if (e.atkAt && now - e.atkAt < 0.3) return ['attack', now - e.atkStart];
+  // 계속 이어지는 공격 상태 (점화 중인 독소균, 조준 중인 필름균, 돌진 중, 보스 패턴 시전 중)
+  if (e.st === 'fuse' || e.st === 'peek' || e.st === 'lunge' || e.st === 'strike' || (e.type === 'boss' && e.st && e.st !== 'idle')) return ['attack', now];
+  return ['move', now + e.id * 0.37]; // 적마다 박자를 어긋나게
+}
+// 적 애니메이션 시트로 그림. 시트가 없으면 false (한 장짜리 그림 → 기본 도형 순서로 대신 그림)
+function drawEnemyAnim(e, sx, sy) {
+  const [action, el] = enemyAction(e);
+  const [sh, act] = pickSheet(enemyAnimKey(e), action);
+  if (!sh) return false;
+  drawFrame(sh, animFrame(sh, act, el), sx, sy, e.r * ENEMY_ANIM.size, 0.5, B.player.x < e.x, ENEMY_ANIM.pixelArt);
+  return true;
+}
+// 쓰러진 적 (죽음 동작 재생 후 사라짐)
+function drawCorpse(c) {
+  const sh = SHEETS[c.key + '/death'], sx = toSX(c.x), sy = toSY(c.y, c.r);
+  if (!sh || sx < -100 || sx > W + 100 || sy < -100 || sy > H + 100) return;
+  drawFrame(sh, animFrame(sh, 'death', animNow() - c.t0), sx, sy, c.r * ENEMY_ANIM.size, 0.5, c.flip, ENEMY_ANIM.pixelArt);
+}
+
+// 주인공의 지금 동작: [동작, 그 동작을 시작한 뒤 지난 시간]
+function playerAction(p) {
+  const now = animNow();
+  if (p.deadAt) return ['death', now - p.deadAt];
+  if (p.hitAt && now - p.hitAt < 0.35) return ['hit', now - p.hitAt];
+  // 공격 동작 유지 시간: 발사 간격보다 조금 길게 → 연사 중에는 다음 발까지 공격 그림을 유지해 다른 동작이 끼어들지 않음
+  const atkHold = Math.max(0.25, B.weapon.rate * B.rateMul + 0.05), attacking = p.atkAt && now - p.atkAt < atkHold;
+  // 이동 중: 쏘고 있으면 걸으며 쏘는 그림(move_attack, 없으면 걷기 그림), 아니면 걷기. 시간축을 같이 써서 발 박자가 이어짐
+  if (p.moving) return [attacking ? 'move_attack' : 'move', now];
+  if (attacking) return ['attack', now - p.atkStart];
+  return ['idle', now];
+}
+
 function drawPlayer() {
   const p = B.player;
-  if (p.inv > 0 && Math.floor(p.inv * 14) % 2 === 0) return;
+  const [action, el] = playerAction(p);
+  if (action !== 'death' && action !== 'hit' && p.inv > 0 && Math.floor(p.inv * 14) % 2 === 0) return; // 무적 깜빡임
   const sa = screenAngle(p.ang);
   let sx = toSX(p.x), sy = toSY(p.y, p.r + 4);
-  // 스프라이트 시트 (assets/player_sheet.png)
-  if (PLAYER_SHEET.img) {
-    const gx = toSX(p.x), gy = toSY(p.y);
+  const [sh, act] = pickSheet('player', action);
+  if (sh) { // 애니메이션 시트 (assets/player/동작.png)
+    const A = PLAYER_ANIM, h = A.height, gx = toSX(p.x), gy = toSY(p.y);
     // 발밑 고리: 무기 색 (스킨을 끼면 스킨 색 테두리)
-    ctx.strokeStyle = B.color; ctx.lineWidth = 2; ctx.globalAlpha = 0.7;
-    ctx.beginPath(); ctx.ellipse(gx, gy, p.r * 1.3, p.r * 1.3 * TILT * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
-    if (G.skin !== 'basic') { ctx.strokeStyle = B.skin.color; ctx.beginPath(); ctx.ellipse(gx, gy, p.r * 1.6, p.r * 1.6 * TILT * 0.6, 0, 0, Math.PI * 2); ctx.stroke(); }
-    ctx.globalAlpha = 1;
-    const flip = PLAYER_SHEET.mode === 'anim' && PLAYER_SHEET.flip && Math.cos(sa) < 0;
-    sy = drawSheet(sheetFrame(sa, p.moving, B.t), gx, gy, flip);
+    if (!p.deadAt) {
+      ctx.strokeStyle = B.color; ctx.lineWidth = 2; ctx.globalAlpha = 0.7;
+      const rr = p.r * playerVisK(); // 그림 크기에 맞춘 고리
+      ctx.beginPath(); ctx.ellipse(gx, gy, rr * 1.3, rr * 1.3 * TILT * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
+      if (G.skin !== 'basic') { ctx.strokeStyle = B.skin.color; ctx.beginPath(); ctx.ellipse(gx, gy, rr * 1.6, rr * 1.6 * TILT * 0.6, 0, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+    }
+    const directional = A.mode === 'direction' && (act === 'idle' || act === 'move');
+    const flip = !directional && A.flip && Math.cos(sa) < 0;
+    const f = directional ? dirFrame(sa) : animFrame(sh, act, el, 'player');
+    // 무기: 손 위치에서 조준 방향으로 (위를 겨누면 몸 뒤에)
+    const mo = directional ? NO_MOTION : bodyMotion(act, el); // 제자리 뛰기·공격 반동 (무기도 몸을 따라 움직임)
+    const hand0 = animSpec('player', act).hand || { x: A.handX, y: A.handY }, hs = sh.scale || 1; // 동작마다 손 위치가 다를 수 있음 (공격 = 뻗은 손끝)
+    const hand = { x: hand0.x * hs, y: hand0.y * hs };                                                // 시트 크기 배율만큼 손 위치도
+    const hx = gx + (flip ? -1 : 1) * (hand.x * (1 - mo.sq) - mo.push) * h, hy = gy - (hand.y * (1 + mo.sq + mo.sy) + mo.lift) * h, wl = h * A.weaponLenBattle;
+    const behind = Math.sin(sa) < -0.35;
+    if (!p.deadAt && behind) drawWeaponAt(B.wt, hx, hy, wl, sa);
+    drawFrame(sh, f, gx, gy, h, A.footY, flip, A.pixelArt, mo);
+    if (!p.deadAt && !behind) drawWeaponAt(B.wt, hx, hy, wl, sa);
+    sy = gy - h * A.footY / 2;
+  } else if (p.deadAt) {
+    return; // 쓰러짐 그림이 없으면 사라진 것으로
   } else if (sprite('player_' + G.skin, sx, sy, p.r * 2.8, p.r * 2.8) || sprite('player', sx, sy, p.r * 2.8, p.r * 2.8)) {
-    // 스킨 그림: player_<스킨키> → 없으면 player
+    // 한 장짜리 그림: player_<스킨키> → 없으면 player
     sprite('player_gun', sx + Math.cos(sa) * 14, sy + Math.sin(sa) * 14, 32, 14, sa);
   } else {
     drawPlayerShape(sx, sy, sa);
   }
-  if (p.shield) { // 철벽 보호막
+  if (p.shield && !p.deadAt) { // 철벽 보호막
     ctx.strokeStyle = `rgba(138,180,255,${0.55 + 0.3 * Math.sin(perfNow / 200)})`; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.arc(sx, sy, PLAYER_SHEET.img ? PLAYER_SHEET.height * 0.55 : p.r * 1.75, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(sx, sy, sh ? PLAYER_ANIM.height * 0.55 : p.r * 1.75, 0, Math.PI * 2); ctx.stroke();
+  }
+  if (PLAYER_ANIM.showHitbox && !p.deadAt) { // 조정용: 피격 판정 캡슐 (적 탄이 그려지는 높이 기준으로 표시)
+    const c = playerHit(), hx = toSX(c.x), z = PLAYER_ANIM.hitZ;
+    const capsule = (r, color) => { // 위아래 끝이 둥근 세로 막대
+      const top = toSY(c.y1, z) - r * TILT, bot = toSY(c.y2, z) + r * TILT;
+      ctx.strokeStyle = color; ctx.beginPath(); ctx.roundRect(hx - r, top, r * 2, bot - top, Math.min(r, (bot - top) / 2)); ctx.stroke();
+    };
+    ctx.lineWidth = 2; capsule(c.r, '#ff3b6b'); capsule(c.body, '#ffb84d88');
   }
 }
 // 그림이 하나도 없을 때의 기본 도형
@@ -2329,13 +2691,14 @@ function renderBattle() {
   const shadow = (x, y, r) => { ctx.beginPath(); ctx.ellipse(toSX(x), toSY(y), r, r * TILT * 0.5, 0, 0, Math.PI * 2); ctx.fill(); };
   for (const e of B.enemies) if (visAlpha(e) >= 0.5) shadow(e.x, e.y, e.r);
   for (const it of B.pickups) shadow(it.x, it.y, 8);
-  shadow(p.x, p.y, p.r);
+  shadow(p.x, p.y, p.r * (SHEETS['player/idle'] ? playerVisK() : 1));
 
   // 깊이 정렬 (아래쪽 = 앞쪽에 있는 것을 나중에 그림)
   const list = [];
   for (const b of B.obstacles) list.push([b.kind === 'box' ? b.y + b.h : b.y, () => drawObstacle(b)]);
   for (const e of B.enemies) list.push([e.y, () => drawEnemy(e)]);
   for (const it of B.pickups) list.push([it.y, () => drawPickup(it)]);
+  for (const c of B.corpses) list.push([c.y - 1, () => drawCorpse(c)]);
   list.push([p.y, drawPlayer]);
   list.sort((a, b) => a[0] - b[0]).forEach(d => d[1]());
 
@@ -2383,28 +2746,19 @@ function renderBattle() {
   ctx.globalAlpha = 1; ctx.shadowBlur = 0;
 
   // HUD: 체력 게이지
-  drawHpBar(18, 16, Math.min(240, W * 0.4), 20, G.hp, p.maxHp);
-  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-  ctx.font = '12px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = '#8390ab';
-  ctx.fillText(regenText(), 20, 40);
-  ctx.font = 'bold 16px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = '#e8ecf5';
-  ctx.fillText(`STAGE ${B.stage} · ${stageLabel(B.stage)} · WAVE ${Math.min(B.wave + 1, B.waves)}/${B.waves}`, 18, 60);
-  ctx.font = '14px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = B.color;
-  ctx.fillText(`${B.weapon.name} · 공격력 x${B.atk.toFixed(2)} · 이동 ${Math.round(p.speed)} · 남은 적 ${B.enemies.length + B.queue.length}`, 18, 82);
-  { // 스킨 · 능력 상태
-    const sk = B.skin, ab = sk.ability;
-    let st = '';
-    if (ab === 'dash') st = p.dashCd > 0 ? `대시 ${p.dashCd.toFixed(1)}초` : '[Shift] 대시 준비';
-    else if (ab === 'shield') st = p.shield ? '보호막 ON' : `보호막 재생 ${Math.ceil(p.shieldT)}초`;
-    else if (sk.abilityDesc) st = sk.abilityDesc;
-    ctx.font = '12px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = sk.color;
-    ctx.fillText(`👕 ${sk.name}${st ? ' · ' + st : ''}`, 18, 102);
-    ctx.fillStyle = '#ffe066';
-    ctx.fillText(`${GOLD_ICON} 이번 전투 +${B.atpGained} ${CUR}`, 18, 120);
-    if (G.mutations.length) {
-      ctx.fillStyle = '#ff8fa3';
-      ctx.fillText(`변이: ${G.mutations.map(k => MUTATIONS[k].icon + MUTATIONS[k].name).join(' · ')}`, 18, 138);
-    }
+  drawHpBar(18, 16, hpBarW(), 22, G.hp, p.maxHp);
+  { // 왼쪽 위: 꼭 필요한 것만 (스테이지·웨이브·남은 적, 그리고 상황에 따라 대시/보호막·획득 ATP·변이)
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    let y = 48;
+    // 밝은 바닥 위에서도 읽히도록 어두운 테두리를 두른 글자
+    const line = (text, font, color, gap) => { ctx.font = font; ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = '#0b0e17d0'; ctx.strokeText(text, 18, y); ctx.fillStyle = color; ctx.fillText(text, 18, y); y += gap; };
+    line(`STAGE ${B.stage} · ${regionOf(B.stage).name} ${regionStep(B.stage)}/${REGION_LEN}`, 'bold 17px system-ui, "Malgun Gothic", sans-serif', '#e8ecf5', 24);
+    line(`WAVE ${Math.min(B.wave + 1, B.waves)}/${B.waves}  ·  남은 적 ${B.enemies.length + B.queue.length}`, '15px system-ui, "Malgun Gothic", sans-serif', '#aab4cc', 24);
+    const sk = B.skin, ab = sk.ability, small = '14px system-ui, "Malgun Gothic", sans-serif';
+    if (ab === 'dash') line(p.dashCd > 0 ? `대시 ${p.dashCd.toFixed(1)}초` : 'Shift  대시 준비', small, sk.color, 21);
+    else if (ab === 'shield') line(p.shield ? '보호막 ON' : `보호막 재생 ${Math.ceil(p.shieldT)}초`, small, sk.color, 21);
+    if (B.atpGained > 0) line(`${GOLD_ICON} +${B.atpGained} ${CUR}`, small, '#ffe066', 21);
+    if (G.mutations.length) line(`변이: ${G.mutations.map(k => MUTATIONS[k].icon + MUTATIONS[k].name).join(' · ')}`, small, '#ff8fa3', 21);
   }
 
   // HUD: 회복약 슬롯 (키 또는 클릭으로 사용)
@@ -2420,7 +2774,7 @@ function renderBattle() {
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.font = 'bold 16px system-ui, sans-serif'; ctx.fillStyle = n ? '#fff' : '#5d6883';
     ctx.fillText(`x${n}`, x + 40, y + h / 2 - 7);
-    ctx.font = 'bold 11px system-ui, sans-serif'; ctx.fillStyle = '#8390ab';
+    ctx.font = 'bold 13px system-ui, sans-serif'; ctx.fillStyle = '#aab4cc';
     ctx.fillText(`[${it.key}] +${it.heal}`, x + 40, y + h / 2 + 10);
   });
 
@@ -2434,7 +2788,7 @@ function renderBattle() {
     hudSkill = { x: ix, y: iy, r: ir };
     ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.font = 'bold 13px system-ui, "Malgun Gothic", sans-serif';
     ctx.fillStyle = sk.color; ctx.fillText(`${sk.icon} ${sk.name}`, bx, by - 5);
-    ctx.font = '11px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = '#8390ab'; ctx.textAlign = 'right';
+    ctx.font = '13px system-ui, "Malgun Gothic", sans-serif'; ctx.fillStyle = '#aab4cc'; ctx.textAlign = 'right';
     ctx.fillText(full ? '준비 완료!  클릭 / R' : `${Math.floor(B.skill * 100)}%`, bx + bw, by - 5);
     ctx.fillStyle = '#0b0e17cc'; ctx.strokeStyle = full ? sk.color : '#2a3450'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 7); ctx.fill(); ctx.stroke();
@@ -2462,7 +2816,7 @@ function renderBattle() {
 
   const boss = B.enemies.find(e => e.type === 'boss');
   if (boss) {
-    const bw = Math.min(420, W - 420), bd = BOSSES[boss.boss];
+    const bw = Math.min(420, W - 640), bd = BOSSES[boss.boss]; // 양옆 체력 게이지·미니맵과 겹치지 않게
     if (bw > 80) {
       ctx.fillStyle = '#000a'; ctx.fillRect(W / 2 - bw / 2, 26, bw, 10);
       ctx.fillStyle = bd.color; ctx.fillRect(W / 2 - bw / 2, 26, bw * Math.max(0, boss.hp) / boss.maxHp, 10);
@@ -2511,13 +2865,20 @@ function endBattle(win) {
   G.drops += reward;
   save();
   const atp = B.atpGained ? `<br>${GOLD_ICON} 항원 기억 ATP <b>+${B.atpGained}</b>` : '';
-  showOverlay(
+  const show = () => showOverlay(
     win ? 'VICTORY' : 'DEFEAT',
     win ? `STAGE ${B.stage} 클리어!<br>보상: 과립 <b>+${reward}</b>${atp}${lines.length ? '<br>' + lines.join('<br>') : ''}`
         : `STAGE ${B.stage} 실패 (WAVE ${B.wave + 1})<br>위로 보상: 과립 <b>+${reward}</b>${atp}<br><span style="opacity:.7">체력이 바닥났습니다. 리포좀을 쓰거나 자연 회복을 기다린 뒤,<br>합성실에서 더 강해져서 다시 도전하세요</span>`,
     '메인으로', () => setScreen('hub'),
     win ? '#5ef0c0' : '#ff5e7a'
   );
+  if (win) { show(); return; }
+  // 패배: 쓰러지는 동작을 보여준 뒤 결과창 (그 사이 Esc로 나가면 띄우지 않음)
+  B.player.deadAt = animNow();
+  const deathSheet = SHEETS['player/death'];
+  const wait = deathSheet ? Math.min(2000, deathSheet.frames / ANIM.death.fps * 1000 + 400) : 300;
+  const myB = B;
+  setTimeout(() => { if (mode === 'result' && B === myB) show(); }, wait);
 }
 
 // 새 주기(재감염) 시작: 변이 하나 추가 + 기억한 계열 일부가 변종으로. 결과 안내 문장들을 돌려줌
@@ -2558,9 +2919,11 @@ function setScreen(next) {
   mode = next;
   const showNav = next === 'hub' || next === 'merge' || next === 'shop';
   $('nav').classList.toggle('hidden', !showNav);
-  $('resetBtn').classList.toggle('hidden', next !== 'hub');
+  $('settings').classList.toggle('hidden', next !== 'hub'); closeGear();
   $('healToggle').classList.toggle('hidden', next !== 'hub');
+  $('wallet').classList.toggle('hidden', next !== 'hub');
   $('shop').classList.toggle('hidden', next !== 'shop');
+  hideHelp();
   if (next !== 'hub') { $('healMenu').classList.add('hidden'); $('healToggle').classList.remove('open'); }
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.go === next));
   if (next === 'merge') dropCd = 0.3;
@@ -2572,19 +2935,42 @@ document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click'
 }));
 // 메인 화면 리포좀 메뉴 (사용만. 구매는 상점)
 let healUiKey = '';
+const healQty = { small: 1, large: 1 }; // 회복 메뉴에서 고른 사용 개수
 function updateHealUI() {
   const max = maxHp();
-  const key = [G.items.small, G.items.large, G.hp, max].join();
+  // 메인 화면 재화 표시
+  if (mode === 'hub') { $('wlAtp').textContent = G.gold.toLocaleString(); $('wlMem').textContent = G.memory.toLocaleString(); }
+  for (const t in healQty) healQty[t] = Math.max(1, Math.min(healQty[t], G.items[t] || 1));
+  const key = [G.items.small, G.items.large, G.hp, max, healQty.small, healQty.large].join();
   if (key === healUiKey) return;
   healUiKey = key;
-  $('healCount').textContent = `x${G.items.small + G.items.large}`;
-  $('healMenu').innerHTML = `<div class="hm-gold">💊 리포좀 <span>몸 밖에서 넣어 주는 약물 캡슐 · 구매는 🧬 상점 → 보급품</span></div>` +
-    Object.entries(ITEMS).map(([type, it]) => `
+  // 아이템마다: 이름 · 회복량 · 보유 개수(크게) · 사용 개수(− n +) · 사용 버튼
+  $('healMenu').innerHTML = Object.entries(ITEMS).map(([type, it]) => {
+    const n = G.items[type], q = healQty[type], can = n > 0 && G.hp < max;
+    return `
     <div class="hm-row">
       <span class="hm-icon">${it.icon}</span>
-      <div class="hm-info"><b>${it.name}</b> x${G.items[type]}<br>체력 +${it.heal}</div>
-      <button data-use="${type}" ${!G.items[type] || G.hp >= max ? 'disabled' : ''}>사용</button>
-    </div>`).join('');
+      <div class="hm-info"><b>${it.name}</b><br>체력 +${it.heal}</div>
+      <span class="hm-count${n ? '' : ' none'}">${n}<small>개</small></span>
+      <span class="hm-qty">
+        <button data-qty="${type}" data-d="-1" ${!can || q <= 1 ? 'disabled' : ''}>−</button>
+        <span>${n ? q : 0}</span>
+        <button data-qty="${type}" data-d="1" ${!can || q >= n ? 'disabled' : ''}>+</button>
+      </span>
+      <button data-use="${type}" ${can ? '' : 'disabled'}>사용</button>
+    </div>`;
+  }).join('');
+}
+// 회복약 여러 개 사용 (체력이 가득 차면 거기서 멈추고 남은 개수는 쓰지 않음)
+function useItems(type, count) {
+  const it = ITEMS[type], max = maxHp();
+  if (!G.items[type]) { toast(`${it.name}이 없습니다 · 🧬 상점에서 구매`, '#8390ab'); return; }
+  if (G.hp >= max) { toast('체력이 이미 가득 찼습니다', '#8390ab'); return; }
+  let used = 0;
+  const before = G.hp;
+  while (used < count && G.items[type] > 0 && G.hp < max) { G.items[type]--; G.hp = Math.min(max, G.hp + it.heal); used++; }
+  toast(`${it.icon} ${it.name} ${used}개 사용 · 체력 +${G.hp - before}${used < count ? ' (가득 차서 멈춤)' : ''}`, '#5ef0c0');
+  save();
 }
 
 // ---------- 상점 화면 ----------
@@ -2600,8 +2986,7 @@ function updateShopUI() {
   $('shBody').innerHTML = shopTab === 'supply' ? shopSupplyHTML() : shopMemoryHTML();
 }
 function shopSupplyHTML() {
-  return `<div class="sh-note">${GOLD_ICON} ATP는 합성실에서 과립을 <b>우클릭으로 분해</b>하거나, 기억한 병원균을 처치하면 얻어요.</div>` +
-    `<div class="hm-title">💊 리포좀</div>` +
+  return `<div class="hm-title">💊 리포좀</div>` +
     Object.entries(ITEMS).map(([type, it]) => `
     <div class="hm-row">
       <span class="hm-icon">${it.icon}</span>
@@ -2621,9 +3006,7 @@ function shopSupplyHTML() {
     }).join('');
 }
 function shopMemoryHTML() {
-  const cyc = cycleOf(G.stage);
-  return `<div class="sh-note">🧬 기억 세포는 <b>보스를 물리치면</b> 얻어요 (지금 주기 보스 1마리당 +${memoryReward(cyc)}). 강화는 영구적이에요.</div>` +
-    Object.entries(UPGRADES).map(([k, u]) => {
+  return Object.entries(UPGRADES).map(([k, u]) => {
       const lv = upg(k), maxed = lv >= u.max, cost = u.cost(lv);
       return `<div class="hm-row">
         <span class="hm-icon">${u.icon}</span>
@@ -2631,9 +3014,7 @@ function shopMemoryHTML() {
         <button class="mem" data-upg="${k}" ${maxed || G.memory < cost ? 'disabled' : ''}>${maxed ? '최대' : `강화 🧬${cost}`}</button>
       </div>`;
     }).join('') +
-    `<div class="hm-title">🦠 항원 기억</div>
-     <div class="sh-note">계열 보스를 물리치면 기억합니다. 기억한 계열의 적은 처치 시 <b>${Math.round(ATP_DROP_CHANCE * 100)}%</b> 확률로 ${GOLD_ICON}ATP를 떨궈요.
-     새 주기마다 기억한 계열이 <b>변종</b>이 될 수 있어요 (보라 점선 테두리 · ATP 없음).</div>` +
+    `<div class="hm-title">🦠 항원 기억 ${helpBtn('antigen')}</div>` +
     Object.entries(FAMILIES).map(([f, fam]) => {
       const tag = !G.known[f] ? `<span class="fam-tag" style="background:#1e2638;color:#5d6883">미확인</span>`
         : G.drift[f] ? `<span class="fam-tag" style="background:#3a1838;color:#ff6bd6">변종 출현</span>`
@@ -2644,12 +3025,44 @@ function shopMemoryHTML() {
         <div class="hm-info"><b style="color:${fam.color}">${fam.name}</b><br>${familyMembers(f).join(' · ')} · 보스: ${boss ? boss.name : '-'}</div>
         ${tag}</div>`;
     }).join('') +
-    `<div class="hm-title">☣ 현재 변이 <span style="font-weight:400;color:#8390ab;font-size:11px">(2주기부터 주기마다 하나씩)</span></div>` +
+    `<div class="hm-title">☣ 현재 변이 ${helpBtn('mutation')}</div>` +
     (G.mutations.length ? G.mutations.map(k => { const m = MUTATIONS[k]; return `<div class="hm-row">
         <span class="hm-icon" style="color:${m.color}">${m.icon}</span>
         <div class="hm-info"><b style="color:${m.color}">${m.name}</b><br>${m.desc}</div></div>`; }).join('')
-      : `<div class="sh-note">아직 변이가 없습니다. ${CYCLE_LEN}스테이지(1주기)를 넘기면 시작돼요.</div>`);
+      : `<div class="sh-note">아직 변이 없음</div>`);
 }
+
+// ---------- ? 설명 팝업 (상시 노출할 필요 없는 설명은 ? 아이콘을 눌렀을 때만) ----------
+const HELP = {
+  atp: () => `<b>${GOLD_ICON} ATP</b><br>상점 &gt; 보급품에서 회복약·스킨을 살 때 씁니다.<br>
+    얻는 법: 합성실에서 과립을 <b>우클릭으로 분해</b>, 기억한 병원균 처치`,
+  memory: () => `<b>🧬 기억 세포</b><br>상점 &gt; 면역 기억에서 능력을 <b>영구 강화</b>할 때 씁니다.<br>
+    얻는 법: 보스 처치 (지금 주기 보스 1마리당 +${memoryReward(cycleOf(G.stage))})`,
+  antigen: () => `계열 보스를 물리치면 그 계열을 기억합니다.<br>기억한 계열의 적은 처치 시 <b>${Math.round(ATP_DROP_CHANCE * 100)}%</b> 확률로 ${GOLD_ICON}ATP를 떨굽니다.<br>
+    새 주기마다 기억한 계열이 <b>변종</b>이 될 수 있습니다 (보라 점선 테두리 · ATP 없음).`,
+  mutation: () => `${CYCLE_LEN}스테이지(1주기)를 넘긴 뒤부터 주기마다 하나씩 쌓이며, 모든 일반 적에게 적용됩니다.`,
+};
+const helpBtn = key => `<button class="help" data-help="${key}" title="설명">?</button>`;
+function showHelp(btn) {
+  const pop = $('helpPop'), r = btn.getBoundingClientRect();
+  pop.innerHTML = HELP[btn.dataset.help]();
+  pop.classList.remove('hidden');
+  const pw = pop.offsetWidth, ph = pop.offsetHeight;
+  let x = Math.min(innerWidth - pw - 12, Math.max(12, r.left + r.width / 2 - pw / 2)), y = r.bottom + 8;
+  if (y + ph > innerHeight - 12) y = r.top - ph - 8; // 아래 공간이 없으면 위로
+  pop.style.left = x + 'px'; pop.style.top = y + 'px';
+  pop.dataset.for = btn.dataset.help;
+}
+const hideHelp = () => $('helpPop').classList.add('hidden');
+// ? 를 누르면 열고, 같은 ? 를 다시 누르거나 다른 곳을 누르면 닫힘
+document.addEventListener('click', e => {
+  const btn = e.target.closest && e.target.closest('.help');
+  if (btn) {
+    e.stopPropagation();
+    if (!$('helpPop').classList.contains('hidden') && $('helpPop').dataset.for === btn.dataset.help) hideHelp(); else showHelp(btn);
+  } else if (!(e.target.closest && e.target.closest('#helpPop'))) hideHelp();
+}, true);
+addEventListener('keydown', e => { if (e.code === 'Escape') hideHelp(); });
 function buyUpgrade(k) {
   const u = UPGRADES[k], lv = upg(k);
   if (!u || lv >= u.max) return;
@@ -2693,26 +3106,139 @@ $('healToggle').addEventListener('click', () => {
 });
 $('healMenu').addEventListener('click', e => {
   const ds = e.target.dataset || {};
-  if (ds.use) { useItem(ds.use); healUiKey = ''; }
+  if (ds.qty) { healQty[ds.qty] += +ds.d; healUiKey = ''; }
+  if (ds.use) { useItems(ds.use, healQty[ds.use]); healQty[ds.use] = 1; healUiKey = ''; }
+});
+// 메인 화면 재화 버튼 → 그 재화를 쓰는 상점 탭
+$('wallet').addEventListener('click', e => {
+  const b = e.target.closest('.wl-item');
+  if (b) { shopTab = b.dataset.shop; setScreen('shop'); }
 });
 
 $('resetBtn').addEventListener('click', () => {
+  closeGear();
   if (!confirm('진행 상황을 모두 지우고 처음부터 시작할까요?')) return;
   G = newProgress(); jarFx = []; jarTexts = []; save();
 });
 
+// ===================================================================
+//  튜토리얼 — 최초 접속 시 메인 화면의 요소를 하나씩 조명하며 설명
+//  단계는 TUTORIAL 배열만 고치면 됨. target = 조명할 곳 (DOM id 문자열 또는 화면 좌표를 돌려주는 함수, 없으면 화면 전체 어둡게)
+// ===================================================================
+const TUTORIAL_KEY = 'coreForgeTutorialDone';
+const TUT_PAD = 8; // 조명 테두리 여유
+// 캔버스에 그린 글자의 가로 폭 (조명 크기 계산용)
+const textW = (font, text) => { ctx.save(); ctx.font = font; const w = ctx.measureText(text).width; ctx.restore(); return w; };
+const TUTORIAL = [
+  { title: '환영합니다!', text: '당신은 몸속 병원균과 싸우는 <b>호중구</b>입니다.<br>메인 화면을 하나씩 살펴볼게요.' },
+  { title: '체력', target: () => { const L = hubLayout(), max = calcStats(G.orbs).hp;
+      return { x: 14, y: 14, w: hpBarTotalW(L.hpW, 22) + 4, h: G.hp < max ? 46 : 30 }; },
+    text: '현재 체력입니다. 0이 되면 전투에 나갈 수 없어요.<br>시간이 지나면 조금씩 저절로 회복됩니다.' },
+  { title: '체력 회복', target: 'healToggle',
+    text: '눌러서 회복약으로 체력을 바로 회복할 수 있어요. 한 번에 쓸 개수도 고를 수 있습니다.<br>전투 중에는 <b>Q / E</b> 키로 사용합니다.' },
+  { title: '주인공과 무기', target: () => { const L = hubLayout(), hw = Math.max(170, 160 * L.sc);
+      return { x: L.cx - hw, y: 24, w: hw * 2, h: L.py + 28 * L.sc - 24 }; },
+    text: '손에 든 것이 지금의 <b>무기</b>이고, 위의 글씨가 무기 단계와 이름입니다.<br>합성실에서 더 높은 과립을 만들수록 무기가 강해져요.' },
+  { title: '전투력', target: () => { const L = hubLayout(), w = Math.min(W - 32, 300); return { x: W / 2 - w / 2, y: L.sy - 18, w, h: 58 }; },
+    text: '모든 과립의 가치를 더한 값입니다. <b>권장</b> 값보다 높으면 깨기 쉬워요.<br><b>남은 과립</b>은 합성실에서 떨어뜨릴 수 있는 개수입니다.' },
+  { title: '스테이지', target: () => hubStageRect(),
+    text: '다음에 도전할 스테이지와 지역입니다.<br>5스테이지마다 <b>보스</b>가 기다리고 있어요.' },
+  { title: '재화', target: 'wallet',
+    text: '<b>⚡ATP</b>는 아이템 구매, <b>🧬기억 세포</b>는 영구 강화에 씁니다.<br>누르면 해당 상점으로 가요.' },
+  { title: '합성실', target: () => document.querySelector('#nav [data-go="merge"]'),
+    text: '과립을 떨어뜨려 <b>같은 단계끼리 부딪히면</b> 한 단계 위로 합성됩니다.<br>필요 없는 과립은 우클릭으로 분해해 ATP로 바꿔요.' },
+  { title: '상점', target: () => document.querySelector('#nav [data-go="shop"]'),
+    text: 'ATP로 리포좀과 스킨을 사고,<br>기억 세포로 공격력·체력 같은 능력을 영구 강화합니다.' },
+  { title: '전투 도전', target: () => document.querySelector('#nav [data-go="battle"]'),
+    text: '준비가 되면 여기서 출격!<br><b>WASD</b> 이동 · <b>클릭</b> 사격(꾹 = 연사) · <b>R</b> 특수스킬' },
+  { title: '준비 완료', target: 'gearBtn',
+    text: '먼저 <b>합성실</b>에서 과립을 합성해 무기를 키워 보세요.<br>이 설명은 오른쪽 위 <b>⚙ 설정</b>에서 언제든 다시 볼 수 있어요.' },
+];
+let tutIdx = -1;
+const tutActive = () => tutIdx >= 0;
+function tutorialDone() { try { return localStorage.getItem(TUTORIAL_KEY) === '1'; } catch { return false; } }
+function maybeStartTutorial() { if (!tutorialDone()) startTutorial(); }
+function startTutorial() {
+  setScreen('hub');
+  $('healMenu').classList.add('hidden'); $('healToggle').classList.remove('open');
+  $('tut').classList.remove('hidden');
+  tutIdx = 0; showTutStep();
+}
+function endTutorial() {
+  tutIdx = -1; $('tut').classList.add('hidden');
+  try { localStorage.setItem(TUTORIAL_KEY, '1'); } catch {}
+}
+// 단계의 조명 영역 (화면 좌표). 대상이 없거나 숨겨져 있으면 null
+function tutTargetRect(step) {
+  let t = step.target;
+  if (!t) return null;
+  if (typeof t === 'string') t = $(t);
+  else if (typeof t === 'function') t = t();
+  if (!t) return null;
+  if (t instanceof Element) { const r = t.getBoundingClientRect(); return r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : null; }
+  return t;
+}
+function showTutStep() {
+  const step = TUTORIAL[tutIdx], last = tutIdx === TUTORIAL.length - 1;
+  $('tutStep').textContent = `${tutIdx + 1} / ${TUTORIAL.length}`;
+  $('tutTitle').textContent = step.title;
+  $('tutText').innerHTML = step.text;
+  $('tutPrev').classList.toggle('hidden', tutIdx === 0);
+  $('tutSkip').classList.toggle('hidden', last);
+  $('tutNext').textContent = last ? '시작하기' : '다음';
+  placeTut();
+}
+// 조명과 설명 카드 위치 잡기 (카드는 조명 아래 → 위 → 오른쪽 → 왼쪽 순서로 들어갈 자리를 찾음)
+function placeTut() {
+  if (!tutActive()) return;
+  const r = tutTargetRect(TUTORIAL[tutIdx]), hole = $('tutHole').style, card = $('tutCard'), M = 16, GAP = 14;
+  const cw = card.offsetWidth, ch = card.offsetHeight;
+  let cx, cy;
+  if (r) {
+    const x = r.x - TUT_PAD, y = r.y - TUT_PAD, w = r.w + TUT_PAD * 2, h = r.h + TUT_PAD * 2;
+    Object.assign(hole, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+    const midX = Math.min(W - M - cw, Math.max(M, x + w / 2 - cw / 2)), midY = Math.min(H - M - ch, Math.max(M, y + h / 2 - ch / 2));
+    if (y + h + GAP + ch <= H - M) { cx = midX; cy = y + h + GAP; }
+    else if (y - GAP - ch >= M) { cx = midX; cy = y - GAP - ch; }
+    else if (x + w + GAP + cw <= W - M) { cx = x + w + GAP; cy = midY; }
+    else if (x - GAP - cw >= M) { cx = x - GAP - cw; cy = midY; }
+    else { cx = midX; cy = H - M - ch; } // 들어갈 곳이 없으면 화면 아래쪽에 겹쳐서
+  } else { // 조명 없음: 구멍을 화면 가운데 점으로 줄여 전체를 어둡게
+    Object.assign(hole, { left: W / 2 + 'px', top: H / 2 + 'px', width: '0px', height: '0px' });
+    cx = (W - cw) / 2; cy = (H - ch) / 2;
+  }
+  card.style.left = cx + 'px'; card.style.top = cy + 'px';
+}
+function tutGo(d) {
+  const n = tutIdx + d;
+  if (n < 0) return;
+  if (n >= TUTORIAL.length) { endTutorial(); return; }
+  tutIdx = n; showTutStep();
+}
+$('tutNext').addEventListener('click', () => tutGo(1));
+$('tutPrev').addEventListener('click', () => tutGo(-1));
+$('tutSkip').addEventListener('click', endTutorial);
+// ⚙ 설정 메뉴: 톱니를 누르면 열고 닫음, 메뉴 항목을 누르거나 바깥을 누르면 닫힘
+const closeGear = () => { $('gearMenu').classList.add('hidden'); $('gearBtn').classList.remove('open'); };
+$('gearBtn').addEventListener('click', () => { const open = $('gearMenu').classList.toggle('hidden') === false; $('gearBtn').classList.toggle('open', open); });
+document.addEventListener('click', e => { if (!(e.target.closest && e.target.closest('#settings'))) closeGear(); });
+$('guideBtn').addEventListener('click', () => { closeGear(); startTutorial(); });
+addEventListener('resize', placeTut);
+// 튜토리얼 중에는 키 입력을 게임에 넘기지 않음: Enter·Space·→ 다음, ← 이전, Esc 건너뛰기
+addEventListener('keydown', e => {
+  if (!tutActive()) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (e.repeat) return;
+  if (e.code === 'Enter' || e.code === 'Space' || e.code === 'ArrowRight') tutGo(1);
+  else if (e.code === 'ArrowLeft') tutGo(-1);
+  else if (e.code === 'Escape') endTutorial();
+}, true);
+
 function init() {
   const saved = load();
   G = saved || newProgress();
-  showOverlay('CORE FORGE',
-    `당신은 몸속 병원균과 싸우는 <b>호중구</b>(백혈구)입니다<br>
-     <b>합성실(골수)</b>에서 과립을 떨어뜨리고, 같은 단계끼리 부딪혀 합성하세요<br>
-     가장 높은 과립이 <b>무기(면역 물질)</b>, 전체 과립 가치가 <b>전투력</b>이 됩니다 · 빨간 선 위에 오래 머물면 소실!<br>
-     필요 없는 과립은 <b>우클릭으로 분해해 ⚡ATP</b>로 · <b>🧬 상점</b>에서 리포좀·스킨 구매<br>
-     보스를 물리치면 <b>🧬 기억 세포</b>(영구 강화) · 기억한 병원균은 50% 확률로 ⚡ATP를 떨굼<br>
-     피부 상처 → 폐 → 혈관 → 장 → 골수, 25스테이지마다 <b>재감염</b>: 병원균이 변이하며 끝없이 이어집니다<br>
-     WASD 이동 · 클릭 사격(꾹 = 연사) · R 특수스킬 · Q/E 리포좀 · Esc 메뉴`,
-    saved ? `이어하기 (STAGE ${saved.stage})` : '시작하기', () => setScreen('hub'));
+  showOverlay('CORE FORGE', '', // 게임 설명은 튜토리얼(TUTORIAL)이 대신함
+    saved ? `이어하기 (STAGE ${saved.stage})` : '시작하기', () => { setScreen('hub'); maybeStartTutorial(); });
 }
 
 let last = performance.now();
